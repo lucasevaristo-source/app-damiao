@@ -1877,7 +1877,7 @@ async function vRotas(){
 }
 async function novoRomaneio(){
   const g=GOP();
-  M().innerHTML=`<div class="ph"><div><h1>Novo romaneio</h1><p>Marque os pedidos que saem hoje e confira a quantidade de caixas de cada um.</p></div><button class="btn o sm" id="nrv">Voltar</button></div><div id="nrb"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
+  M().innerHTML=`<div class="ph"><div><h1>Novo romaneio</h1><p>Selecione os pedidos pendentes pela data do pedido e confira a quantidade de caixas de cada um.</p></div><button class="btn o sm" id="nrv">Voltar</button></div><div id="nrb"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
   $('#nrv').onclick=vRotas;
   let peds,cfgR,mots=[];
   try{[peds,cfgR,mots]=await Promise.all([api('pedidosParaEntrega',{},true),api('configRota',{},true),g?api('listarMotoristas',{},true):Promise.resolve([])])}catch(e){$('#nrb').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
@@ -1887,18 +1887,20 @@ async function novoRomaneio(){
      <div class="field"><label for="rc">Ponto de chegada</label><input id="rc" value="${esc(cfgR.chegada)}"></div>
      <div class="field"><label for="rd">Data da entrega</label><input id="rd" type="date" value="${hojeStr()}"></div>
      ${g?`<div class="field"><label for="rm">Motorista</label><select id="rm"><option value="">— Escolher depois —</option>${mots.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></div>`:''}</div>
-   <div class="toolbar" style="margin-top:12px"><input class="inp" id="rb" placeholder="Filtrar por cliente ou cidade" aria-label="Filtrar"><span id="rsel" style="color:var(--muted);font-size:14px"></span></div>
-   <div class="scroll" style="margin-top:8px">${peds.length?`<table class="t"><thead><tr><th><input type="checkbox" class="chk" id="rall" aria-label="Marcar todos"></th><th>Pedido</th><th>Cliente</th><th>Cidade</th><th>Endereço</th><th>Situação</th><th class="r">Total</th><th class="r" style="width:110px">Caixas</th></tr></thead><tbody id="rtb">${peds.map(p=>`<tr data-id="${p.id}" data-busca="${esc(norm(p.cliente+' '+p.cidade))}"><td><input type="checkbox" class="chk" data-s="${p.id}" aria-label="Incluir pedido ${p.numero}"></td><td class="num"><b>#${p.numero}</b><div style="font-size:12px;color:var(--muted)">${dt(p.data)}</div></td><td>${esc(p.cliente)}</td><td>${esc(p.cidade)}</td><td style="font-size:13px">${p.temEndereco?esc(p.endereco):'<span class="pill p-bad">Sem endereço</span>'}</td><td>${pillStatus(p.status)}</td><td class="r num">${R$(p.total)}</td><td class="r"><input class="inp num" data-cx="${p.id}" value="${p.caixas}" inputmode="numeric" style="height:36px;width:80px;text-align:right" aria-label="Caixas do pedido ${p.numero}"></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido aguardando entrega</b>Pedidos já em rota, entregues ou cancelados não aparecem aqui.</div>'}</div>
+   <div class="toolbar" style="margin-top:12px"><div class="field"><label for="rdata">Data do pedido (opcional)</label><input id="rdata" type="date"></div><div class="field"><label for="rb">Cliente ou cidade</label><input class="inp" id="rb" placeholder="Filtrar por cliente ou cidade" aria-label="Filtrar"></div><span id="rsel" style="color:var(--muted);font-size:14px"></span></div>
+   <div class="scroll" style="margin-top:8px">${peds.length?`<table class="t"><thead><tr><th><input type="checkbox" class="chk" id="rall" aria-label="Marcar todos"></th><th>Pedido</th><th>Cliente</th><th>Cidade</th><th>Endereço</th><th>Situação</th><th class="r">Total</th><th class="r" style="width:110px">Caixas</th></tr></thead><tbody id="rtb">${peds.map(p=>`<tr data-id="${p.id}" data-dia="${esc(p.dataDia||String(p.data).slice(0,10))}" data-busca="${esc(norm(p.cliente+' '+p.cidade))}"><td><input type="checkbox" class="chk" data-s="${p.id}" aria-label="Incluir pedido ${p.numero}"></td><td class="num"><b>#${p.numero}</b><div style="font-size:12px;color:var(--muted)">${dt(p.data)}</div></td><td>${esc(p.cliente)}</td><td>${esc(p.cidade)}</td><td style="font-size:13px">${p.temEndereco?esc(p.endereco):'<span class="pill p-bad">Sem endereço</span>'}</td><td>${pillStatus(p.status)}</td><td class="r num">${R$(p.total)}</td><td class="r"><input class="inp num" data-cx="${p.id}" value="${p.caixas}" inputmode="numeric" style="height:36px;width:80px;text-align:right" aria-label="Caixas do pedido ${p.numero}"></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido aguardando entrega</b>Pedidos finalizados, enviados ao Bling, em rota ou cancelados não aparecem aqui.</div>'}</div>
    ${peds.length?'<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn g" id="rgerar" style="height:48px">Gerar romaneio e rota otimizada</button></div>':''}`;
   if(!peds.length)return;
   const upd=()=>{$('#rsel').textContent=sel.size?sel.size+' pedido(s) · '+[...sel].reduce((s,id)=>s+(+$(`[data-cx="${id}"]`).value||1),0)+' caixa(s)':'Nenhum pedido marcado'};upd();
   $('#rtb').onchange=e=>{const s=e.target.dataset.s;if(s){e.target.checked?sel.add(s):sel.delete(s)}upd()};
   $('#rall').onchange=e=>{$$('#rtb tr').forEach(tr=>{if(tr.hidden)return;const c=tr.querySelector('[data-s]');c.checked=e.target.checked;e.target.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s)});upd()};
-  $('#rb').oninput=()=>{const q=norm($('#rb').value);$$('#rtb tr').forEach(tr=>tr.hidden=q&&!tr.dataset.busca.includes(q))};
+  const filtrar=()=>{const q=norm($('#rb').value),dia=$('#rdata').value;$('#rtb tr').forEach(tr=>tr.hidden=!!((dia&&tr.dataset.dia!==dia)||(q&&!tr.dataset.busca.includes(q))));$('#rall').checked=false};
+  $('#rb').oninput=filtrar;
+  $('#rdata').onchange=()=>{sel.clear();$('#rtb [data-s]').forEach(c=>c.checked=false);filtrar();upd()};
   $('#rgerar').onclick=async()=>{if(!sel.size){toast('Marque os pedidos que vão sair');return}
     const caixas={};[...sel].forEach(id=>caixas[id]=+$(`[data-cx="${id}"]`).value||1);
     const ordemTela=peds.filter(p=>sel.has(p.id)).map(p=>p.id);
-    try{toast('Calculando a melhor rota no Google Maps…');const r=await api('criarRomaneio',{pedidoIds:ordemTela,caixas,partida:$('#rp').value.trim(),chegada:$('#rc').value.trim(),data:$('#rd').value,motoristaId:g?$('#rm').value:''});mostrarRomaneio(r)}catch(x){falha(x)}};
+    try{toast('Calculando a melhor rota no Google Maps…');const r=await api('criarRomaneio',{pedidoIds:ordemTela,caixas,partida:$('#rp').value.trim(),chegada:$('#rc').value.trim(),data:$('#rd').value,dataPedido:$('#rdata').value,motoristaId:g?$('#rm').value:''});mostrarRomaneio(r)}catch(x){falha(x)}};
 }
 async function verRomaneio(id){try{mostrarRomaneio(await api('abrirRomaneio',{id}))}catch(e){falha(e)}}
 function mostrarRomaneio(r){
