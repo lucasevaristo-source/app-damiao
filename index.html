@@ -150,6 +150,7 @@ table.t{width:100%;border-collapse:collapse;background:var(--bg)}
 .cat-det{border-top:1px solid var(--line);padding:10px 0}.cat-det summary{cursor:pointer;font-weight:700;font-family:var(--fd);color:var(--bar)}
 .cat-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 12px}.cat-ck{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}.cat-ck small{color:var(--muted)}
 .cat-share{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.rv-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rv-filtros{margin-bottom:14px}.rv-duas{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:980px){.rv-duas{grid-template-columns:1fr}}
 .rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.rel-card{padding:18px;display:flex;flex-direction:column;gap:10px}.rel-card h3{font-size:17px;color:var(--bar)}.rel-card p{color:var(--muted);font-size:14px;margin:0}.rel-info{font-size:13px;background:var(--page);border-radius:8px;padding:8px 10px}.rel-card>.btn{margin-top:auto}
 .fin-abas{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:4px 0 14px;overflow-x:auto}.fin-abas button{padding:10px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}.fin-abas button[aria-selected=true]{color:var(--blue-ink);border-color:var(--blue)}
 .fin-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.fin-card{display:flex;gap:12px;align-items:center;padding:14px 16px}.fin-card>span{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}.fin-card small{display:block;color:var(--muted);font-size:13px}.fin-card b{font-size:20px;font-family:var(--fd)}
@@ -826,7 +827,7 @@ let VIEW='dashboard';
 function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
   const MOT=ME.papel==='motorista',OPR=OPER();
-  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf]]
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[])
     .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
@@ -835,6 +836,7 @@ function iniciarPainel(){
    <div class="bottom"><nav style="padding:0">${ME.papel!=='motorista'&&ME.papel!=='caixa'&&podeUsar('loja')?`<button data-loja>${ICON.loja}Ver a loja</button>`:''}${ME.papel!=='caixa'&&Array.isArray(ME.permissoesApp)&&podeUsar('caixa')?`<a class="btn o" href="/pdv/">${ICON.tab}PDV</a>`:''}<button data-conta>${ICON.user}Minha conta</button><button data-sair>${ICON.out}Sair</button></nav></div></aside>
    <main class="main" id="main"></main></div>`;
   $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.v==='caixa'){location.href='/pdv/';return}
     if(b.dataset.v){VIEW=b.dataset.v;$$('#side [data-v]').forEach(x=>x.setAttribute('aria-current',x===b));$('#side').classList.remove('open');abrirView()}
     if(b.hasAttribute('data-loja')){const me=ME;iniciarLojaEquipe()}
     if(b.hasAttribute('data-conta'))abrirConta();
@@ -846,7 +848,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1113,6 +1115,58 @@ async function exportarTabela(nome,titulo,cols,linhas,fmt){
     cols.forEach((c,j)=>{const w=(c.w||1)*esc_;if(j===0)t('TOTAL',x+1.2,y+5.5,{b:1,s:7.5});if(c.soma)t(linhas.reduce((s,r)=>s+(+r[c.k]||0),0).toLocaleString('pt-BR',c.m?{minimumFractionDigits:2,maximumFractionDigits:2}:{}),x+w-1.2,y+5.5,{b:1,s:7.5,a:'right'});x+=w})}
   const n=d.getNumberOfPages();for(let k=1;k<=n;k++){d.setPage(k);t('Página '+k+' de '+n,W-M,H-4,{s:7,c:[107,122,153],a:'right'})}
   d.save(arq+'.pdf');
+}
+/* ---- relatório de vendas (vendedor vê só a carteira dele; Master/Admin veem tudo) ---- */
+async function vRelVendas(){
+  const iso=x=>new Date(x.getTime()-x.getTimezoneOffset()*6e4).toISOString().slice(0,10),hoje=new Date(),ini=new Date(hoje.getFullYear(),hoje.getMonth(),1);
+  const dtBR=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'';
+  M().innerHTML=`<div class="ph"><div><h1>Relatório de vendas</h1><p>${ME.papel==='vendedor'?'Vendas dos seus clientes (pedidos do App e do Caixa PDV).':'Pedidos do App e vendas do Caixa PDV.'}</p></div><button class="btn o sm" id="rvexp">Exportar</button></div>
+   <div class="card rv-filtros"><div class="rv-grid">
+    <div class="field"><label for="rvde">De</label><input type="date" id="rvde" class="inp" value="${iso(ini)}"></div>
+    <div class="field"><label for="rvate">Até</label><input type="date" id="rvate" class="inp" value="${iso(hoje)}"></div>
+    <div class="field"><label for="rvcli">Cliente</label><select id="rvcli" class="inp"><option value="">Todos os clientes</option></select></div>
+    <div class="field"><label for="rvprod">Produto</label><select id="rvprod" class="inp"><option value="">Todos os produtos</option></select></div>
+    <div class="field"><label for="rvori">Origem</label><select id="rvori" class="inp"><option value="">App e Caixa PDV</option><option value="App">Só pedidos do App</option><option value="PDV">Só Caixa PDV</option></select></div>
+   </div><div class="rv-atalhos"><button class="btn o sm" data-per="hoje">Hoje</button><button class="btn o sm" data-per="7">Últimos 7 dias</button><button class="btn o sm" data-per="mes">Este mês</button><button class="btn o sm" data-per="mesant">Mês passado</button></div></div>
+   <div id="rvbody"><div class="card"><p>Carregando vendas…</p></div></div>`;
+  let D=null,carregado='';
+  const body=$('#rvbody');
+  const carregar=async()=>{const de=$('#rvde').value,ate=$('#rvate').value;if(!de||!ate||de>ate){toast('Escolha um período válido.');return}
+    const k=de+'|'+ate;if(k===carregado&&D)return mostrar();body.innerHTML='<div class="card"><p>Carregando vendas…</p></div>';
+    try{D=await api('relatorioVendas',{de,ate},true);carregado=k;opcoes();mostrar()}catch(x){body.innerHTML=`<div class="msg bad">${esc(x.message||'Não foi possível carregar.')}</div>`}};
+  const opcoes=()=>{const sc=$('#rvcli').value,sp=$('#rvprod').value,cl={};D.clientes.forEach(c=>cl[c.id]=c);D.vendas.forEach(v=>{if(v.clienteId&&!cl[v.clienteId])cl[v.clienteId]={id:v.clienteId,nome:v.cliente,cidade:v.cidade}});
+    $('#rvcli').innerHTML='<option value="">Todos os clientes</option>'+Object.values(cl).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}${c.cidade?' · '+esc(c.cidade):''}</option>`).join('');$('#rvcli').value=cl[sc]?sc:'';
+    const pr={};D.vendas.forEach(v=>v.itens.forEach(i=>{const k=i.produtoId||i.codigo||i.nome;if(!pr[k])pr[k]={k,nome:i.nome,codigo:i.codigo}}));
+    $('#rvprod').innerHTML='<option value="">Todos os produtos</option>'+Object.values(pr).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(p=>`<option value="${esc(p.k)}">${esc(p.nome)}${p.codigo?' ('+esc(p.codigo)+')':''}</option>`).join('');$('#rvprod').value=pr[sp]?sp:''};
+  const filtrar=()=>{const c=$('#rvcli').value,p=$('#rvprod').value,o=$('#rvori').value,kp=i=>i.produtoId||i.codigo||i.nome;
+    return D.vendas.filter(v=>(!c||v.clienteId===c)&&(!o||v.origem===o)).map(v=>{if(!p)return v;const its=v.itens.filter(i=>kp(i)===p);return its.length?{...v,itens:its,total:Math.round(its.reduce((s,i)=>s+i.total,0)*100)/100}:null}).filter(Boolean)};
+  const mostrar=()=>{const l=filtrar(),p=$('#rvprod').value,tot=l.reduce((s,v)=>s+v.total,0),qtd=l.reduce((s,v)=>s+v.itens.reduce((a,i)=>a+i.qtd,0),0);
+    const prod={},cli={};l.forEach(v=>{v.itens.forEach(i=>{const k=i.produtoId||i.codigo||i.nome;const x=prod[k]=prod[k]||{nome:i.nome,codigo:i.codigo,unidade:i.unidade,qtd:0,total:0,vendas:0};x.qtd+=i.qtd;x.total+=i.total;x.vendas++});
+      const c=cli[v.clienteId||v.cliente]=cli[v.clienteId||v.cliente]||{nome:v.cliente,cidade:v.cidade,vendas:0,total:0,ultima:''};c.vendas++;c.total+=v.total;if(v.data>c.ultima)c.ultima=v.data});
+    const lp=Object.values(prod).sort((a,b)=>b.total-a.total),lc=Object.values(cli).sort((a,b)=>b.total-a.total),n=x=>(Math.round(x*1000)/1000).toLocaleString('pt-BR');
+    body.innerHTML=`<div class="kpis" style="margin-bottom:14px">
+      <div class="kpi hl"><span class="l">${p?'Vendido deste produto':'Total vendido'}</span><span class="v num">${R$(tot)}</span><span class="s">${dtBR($('#rvde').value)} a ${dtBR($('#rvate').value)}</span></div>
+      <div class="kpi"><span class="l">Vendas</span><span class="v num">${l.length}</span><span class="s">${l.filter(v=>v.origem==='App').length} no App · ${l.filter(v=>v.origem==='PDV').length} no Caixa PDV</span></div>
+      <div class="kpi"><span class="l">Ticket médio</span><span class="v num">${R$(l.length?tot/l.length:0)}</span><span class="s">Valor médio por venda</span></div>
+      <div class="kpi"><span class="l">Clientes atendidos</span><span class="v num">${lc.length}</span><span class="s">${n(qtd)} unidade(s) vendidas</span></div></div>
+     ${l.length?`<div class="rv-duas"><div class="card"><h3>Por produto</h3><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Total</th></tr></thead><tbody>${lp.map(x=>`<tr><td>${esc(x.nome)}${x.codigo?`<div class="hint">${esc(x.codigo)}</div>`:''}</td><td class="r num">${n(x.qtd)} ${esc(x.unidade||'')}</td><td class="r num">${R$(x.total)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><h3>Por cliente</h3><div class="scroll"><table class="t"><thead><tr><th>Cliente</th><th class="r">Vendas</th><th class="r">Total</th><th>Última</th></tr></thead><tbody>${lc.map(x=>`<tr><td>${esc(x.nome)}${x.cidade?`<div class="hint">${esc(x.cidade)}</div>`:''}</td><td class="r num">${x.vendas}</td><td class="r num">${R$(x.total)}</td><td class="num">${dtBR(x.ultima)}</td></tr>`).join('')}</tbody></table></div></div></div>
+      <div class="card" style="margin-top:14px"><h3>Vendas do período</h3><div class="scroll"><table class="t"><thead><tr><th>Data</th><th>Nº</th><th>Origem</th><th>Cliente</th><th>Situação</th><th class="r">Total</th></tr></thead><tbody>${l.map(v=>`<tr><td class="num">${dtBR(v.data)}</td><td class="num">${esc(v.numero)}</td><td>${v.origem==='PDV'?'Caixa PDV':'App'}</td><td>${esc(v.cliente)}${v.cidade?`<div class="hint">${esc(v.cidade)}</div>`:''}</td><td>${esc(v.status)}</td><td class="r num">${R$(v.total)}</td></tr>`).join('')}</tbody></table></div></div>`
+     :'<div class="card"><p>Nenhuma venda encontrada com esses filtros.</p></div>'}`};
+  $('#rvde').onchange=$('#rvate').onchange=carregar;$('#rvcli').onchange=$('#rvprod').onchange=$('#rvori').onchange=()=>D&&mostrar();
+  M().querySelectorAll('[data-per]').forEach(b=>b.onclick=()=>{const h=new Date(),t=b.dataset.per;let a=h,z=h;
+    if(t==='7'){a=new Date(h);a.setDate(h.getDate()-6)}else if(t==='mes')a=new Date(h.getFullYear(),h.getMonth(),1);else if(t==='mesant'){a=new Date(h.getFullYear(),h.getMonth()-1,1);z=new Date(h.getFullYear(),h.getMonth(),0)}
+    $('#rvde').value=iso(a);$('#rvate').value=iso(z);carregar()});
+  $('#rvexp').onclick=()=>{if(!D){toast('Aguarde carregar as vendas.');return}const l=filtrar();
+    modal(`<header><h3>Exportar relatório</h3><button data-fechar>×</button></header><div class="body"><p>${l.length} venda(s) com os filtros atuais.</p>
+      <div class="field"><label>Conteúdo</label><select id="rvxt" class="inp"><option value="v">Uma linha por venda</option><option value="i">Uma linha por produto vendido</option></select></div>
+      <div class="field"><label>Formato</label><select id="rvxf" class="inp"><option value="xlsx">Excel</option><option value="pdf">PDF</option><option value="csv">CSV</option></select></div>
+      <button class="btn" id="rvxgo" style="margin-top:10px">Exportar</button></div>`);
+    $('#rvxgo').onclick=async()=>{const t=$('#rvxt').value,f=$('#rvxf').value;try{
+      if(t==='v')await exportarTabela('relatorio_vendas','Relatório de vendas',[{k:'data',t:'Data',w:1},{k:'numero',t:'Nº',w:1.1},{k:'origem',t:'Origem',w:1},{k:'cliente',t:'Cliente',w:3},{k:'cidade',t:'Cidade',w:1.5},{k:'vendedor',t:'Vendedor',w:1.4},{k:'status',t:'Situação',w:1.4},{k:'total',t:'Total',w:1.1,m:1,soma:1}],l.map(v=>({...v,data:dtBR(v.data),origem:v.origem==='PDV'?'Caixa PDV':'App'})),f);
+      else await exportarTabela('relatorio_vendas_produtos','Vendas por produto',[{k:'data',t:'Data',w:1},{k:'numero',t:'Nº',w:1.1},{k:'cliente',t:'Cliente',w:2.6},{k:'codigo',t:'Código',w:1},{k:'nome',t:'Produto',w:3.2},{k:'qtd',t:'Qtd.',w:.7,n:1,soma:1},{k:'unidade',t:'Un.',w:.6},{k:'total',t:'Total',w:1.1,m:1,soma:1}],l.flatMap(v=>v.itens.map(i=>({...i,data:dtBR(v.data),numero:v.numero,cliente:v.cliente}))),f);
+      toast('Relatório exportado.');const md=$('#rvxgo').closest('.modal');if(md)md.remove()}catch(x){falha(x)}}};
+  carregar();
 }
 async function vRelatorios(){
   const hoje=new Date(),ini=new Date(hoje.getFullYear(),hoje.getMonth(),1),iso=x=>new Date(x.getTime()-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);

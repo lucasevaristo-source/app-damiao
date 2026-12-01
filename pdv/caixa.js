@@ -1,7 +1,9 @@
 /* Login e caixa central. Nunca guarda senha ou sessão de login no armazenamento local. */
 const PdvCaixa=(()=>{
   const PONTE='https://script.google.com/macros/s/AKfycbx0BzhNgKhnkTRuVgU0dRokGeuw7JgN2vkZv5wxzBS5vn72Uz34xPPbrZPualqWSAH5zg/exec';
-  let token='',usuario=null,estado={aberto:null,ultimo:null},expira=0,busy=false;
+  let token='',usuario=null,estado={aberto:null,ultimo:null},expira=0,busy=false,fixo=false,caixaBase=null;
+  /* vendedor usa sempre o caixa próprio (definido pelo servidor) sem mudar o caixa salvo neste aparelho */
+  const vendedor=()=>!!usuario&&usuario.papel==='vendedor';
   const admin=()=>usuario&&usuario.papel==='master';
   const diaPermitido=d=>!!usuario&&(admin()||d===today());
   const lock=fn=>navigator.locks?navigator.locks.request('pdv-damiao-operacao',fn):Promise.reject(Error('Atualize o Chrome para usar o controle de caixa.'));
@@ -21,7 +23,7 @@ const PdvCaixa=(()=>{
   function barra(){const b=document.querySelector('#pdvOperadorBar');if(!b||!usuario)return;const c=estado.aberto;b.querySelector('span').textContent=usuario.nome+' · '+CFG.caixa+' · '+(c?'Caixa aberto · saldo confirmado '+R$(c.esperado):'Caixa fechado');b.querySelector('#pdvUsuarios').hidden=!admin();document.querySelectorAll('[data-act="ajustes"]').forEach(x=>x.hidden=!admin());}
   function podeVender(){if(!usuario||Date.now()>expira){bloquear('Entre novamente para continuar.');return false;}if(!estado.aberto||estado.aberto.caixa!==CFG.caixa){toast('Abra o caixa antes de vender.');go('caixa');return false;}return true;}
   async function atualizar(){estado=await api('pdvEstado',{caixa:CFG.caixa});barra();return estado;}
-  function bloquear(msg=''){token='';usuario=null;estado={aberto:null,ultimo:null};document.body.classList.add('pdv-locked');document.querySelector('#pdvLogin').hidden=false;document.querySelector('#pdvSenha').value='';document.querySelector('#pdvLoginErro').textContent=msg;}
+  function bloquear(msg=''){if(fixo){CFG.caixa=caixaBase;fixo=false;}token='';usuario=null;estado={aberto:null,ultimo:null};document.body.classList.add('pdv-locked');document.querySelector('#pdvLogin').hidden=false;document.querySelector('#pdvSenha').value='';document.querySelector('#pdvLoginErro').textContent=msg;}
   async function iniciar(){
     const bar=document.createElement('div');bar.id='pdvOperadorBar';bar.innerHTML='<span></span><button type="button" id="pdvVerCaixa">Abertura e fechamento</button><button type="button" id="pdvUsuarios" hidden>Usuários do PDV</button><button type="button" id="pdvSair">Sair / trocar operador</button>';document.querySelector('.topbar').after(bar);
     bar.querySelector('#pdvUsuarios').onclick=()=>acao(usuarios);
@@ -29,7 +31,7 @@ const PdvCaixa=(()=>{
     bar.querySelector('#pdvSair').onclick=async()=>{if(finalizando||Sync.busy){toast('Aguarde a venda terminar de salvar e enviar.');return;}if(cart.itens.length||vendasEmEspera()){toast('Conclua ou limpe as vendas em andamento (inclusive as em espera) antes de sair.');return;}try{if(token)await api('pdvSair',{sessao:token});bloquear();}catch(e){toast(e.message);}};
     document.querySelector('#pdvEntrarForm').onsubmit=async e=>{e.preventDefault();const b=document.querySelector('#pdvEntrar');b.disabled=true;try{
       if(!DB.durable())throw Error('O armazenamento local está indisponível. Não é seguro registrar vendas neste navegador.');
-      const r=await api('pdvEntrar',{email:document.querySelector('#pdvEmail').value,senha:document.querySelector('#pdvSenha').value});token=r.token;usuario=r.usuario;expira=Date.now()+5*60*60*1000;document.querySelector('#pdvSenha').value='';
+      const r=await api('pdvEntrar',{email:document.querySelector('#pdvEmail').value,senha:document.querySelector('#pdvSenha').value});token=r.token;usuario=r.usuario;if(!fixo)caixaBase=CFG.caixa;fixo=!!usuario.caixa;CFG.caixa=fixo?usuario.caixa:caixaBase;expira=Date.now()+5*60*60*1000;document.querySelector('#pdvSenha').value='';
       const temCat=(await DB.get('meta','sync'))?.v?.demo===false,cat=Sync.catalogo();if(temCat){cat.catch(e=>toast('Produtos não atualizados: '+e.message));await atualizar();}else await Promise.all([atualizar(),cat]);document.body.classList.remove('pdv-locked');document.querySelector('#pdvLogin').hidden=true;barra();renderNames();go(estado.aberto?'inicio':'caixa');if(CFG.url)Sync.enviar();
     }catch(x){bloquear(x.message);}finally{b.disabled=false;}};
     bloquear();
@@ -129,5 +131,5 @@ const PdvCaixa=(()=>{
     printHTML(relatorioHTML(c));
   }
   async function imprimirAtual(){try{await atualizar();const c=estado.aberto||estado.ultimo;if(!c)throw Error('Nenhum caixa registrado.');imprimir(c);}catch(e){toast(e.message);}}
-  return {conferirVendas,ponte:PONTE,novoCliente:d=>api('pdvNovoCliente',d),alterarVenda:d=>api('pdvAlterarVenda',d),iniciar,podeVender,render,imprimirAtual,atualizar,lock,admin,diaPermitido,fechamento:abrirFechamento,catalogo:()=>api('pdvCatalogo'),versao:()=>api('pdvVersao'),get token(){return token;},get usuario(){return usuario;},get aberto(){return estado.aberto;},get autenticado(){return !!usuario&&Date.now()<expira;}};
+  return {vendedor,caixaSalvo:()=>fixo?caixaBase:CFG.caixa,conferirVendas,ponte:PONTE,novoCliente:d=>api('pdvNovoCliente',d),alterarVenda:d=>api('pdvAlterarVenda',d),iniciar,podeVender,render,imprimirAtual,atualizar,lock,admin,diaPermitido,fechamento:abrirFechamento,catalogo:()=>api('pdvCatalogo'),versao:()=>api('pdvVersao'),get token(){return token;},get usuario(){return usuario;},get aberto(){return estado.aberto;},get autenticado(){return !!usuario&&Date.now()<expira;}};
 })();

@@ -666,7 +666,7 @@ let screen='inicio', catSel=null, selRow=-1;
 function newCart(){return{itens:[],cliente:null,cpf:'',descPct:0,descVal:0,taxa:0,acrescimo:0,obs:'',pagamentos:[],forma:null}}
 
 async function loadCfg(){const m=await DB.get('meta','cfg');CFG={...DEF_CFG,...(m?m.v:{})}}
-async function saveCfg(){await DB.put('meta',{id:'cfg',v:CFG})}
+async function saveCfg(){const caixa=typeof PdvCaixa!=='undefined'&&PdvCaixa.caixaSalvo?PdvCaixa.caixaSalvo():CFG.caixa;await DB.put('meta',{id:'cfg',v:{...CFG,caixa}})}
 const rankForma=f=>{const n=norm(f.nome);return /dinheiro/.test(n)?0:/credito/.test(n)?1:/debito/.test(n)?2:/pix/.test(n)?3:9};
 async function loadCat(){
   for(const k of Object.keys(CAT))CAT[k]=await DB.all(k);
@@ -678,6 +678,7 @@ async function loadCat(){
   renderCats();renderProds();renderFormas();renderNames();
 }
 const cliNome=c=>c?(c.fantasia||c.nome):'Consumidor final - padrão';
+const minhaVenda=v=>!PdvCaixa.vendedor()||v.usuarioId===PdvCaixa.usuario.id;
 const vendNome=()=>{if(PdvCaixa.usuario)return PdvCaixa.usuario.nome;const v=CAT.vendedores.find(x=>x.id===CFG.vendedorId);return v?v.nome:(CFG.operador||'Operador')};
 const formasAtivas=()=>{const a=CFG.formasAtivas;return CAT.formas.filter(f=>a?a.includes(String(f.id)):f.padraoPdv)};
 function renderNames(){$('#tbCliNome').textContent=cliNome(cart.cliente);$('#hCli').textContent=cliNome(cart.cliente);$('#tbVendNome').textContent=vendNome();$('#hVend').textContent=vendNome()}
@@ -897,6 +898,7 @@ function usarCliente(c){{
     renderNames();renderProds();renderCart();if(screen==='pagamento'){renderPay();$('#valor').focus()}else focusScan()}
 }
 function pickVendedor(){
+  if(PdvCaixa.vendedor()){toast('Suas vendas já saem no seu nome como vendedora no Bling.');return}
   if(!CAT.vendedores.length){go('ajustes');toast('Nenhum vendedor veio do Bling. Preencha o operador aqui.');setTimeout(()=>$('#cfOper').focus(),50);return}
   openPicker('Vendedor (F9)',CAT.vendedores,v=>[v.nome,''],async v=>{CFG.vendedorId=v.id;CFG.operador=v.nome;await saveCfg();renderNames();focusScan()});
 }
@@ -971,7 +973,7 @@ function renderPay(){
 $('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;cart.pagamentos.splice(+b.dataset.rp,1);renderPay();$('#valor').focus()});
 
 /* ================= finalizar ================= */
-async function nextNumero(){const m=await DB.get('meta','seq');const n=(m?m.v:0)+1;await DB.put('meta',{id:'seq',v:n});return(CFG.caixa||'CX1')+'-'+String(n).padStart(6,'0')}
+async function nextNumero(){const k=PdvCaixa.vendedor()?'seq-'+CFG.caixa:'seq';const m=await DB.get('meta',k);const n=(m?m.v:0)+1;await DB.put('meta',{id:k,v:n});return(CFG.caixa||'CX1')+'-'+String(n).padStart(6,'0')}
 let finalizando=false;
 function itemAcrescimo(){const a=acrescimo();if(!a)return [];const p=prodAcrescimo();if(!p)throw Error('Cadastre no Bling o produto ACRÉSCIMO (código ACRESCIMO) antes de usar acréscimo.');return [{produtoId:p.id,codigo:p.codigo,gtin:'',nome:p.nome,unidade:p.unidade||'UN',ncm:p.ncm||'',qtd:1,preco:a,precoOriginal:a,descPct:0,total:a}];}
 async function finalizar(){if(!PdvCaixa.podeVender())return;return PdvCaixa.lock(finalizarComCaixa);}
@@ -982,7 +984,7 @@ async function finalizarComCaixa(){
     const tot=total(),pg=pago();
     // o troco sai do dinheiro: no Bling entra o valor da venda
     const pags=PdvMoney.pagamentos(cart.pagamentos,tot,CAT.formas);
-    const venda={id:uid(),caixaSessaoId:PdvCaixa.aberto.id,usuarioId:PdvCaixa.usuario.id,numero:await nextNumero(),criadaEm:new Date().toISOString(),dia:today(),caixa:CFG.caixa,operador:PdvCaixa.usuario.nome,vendedorId:CFG.vendedorId||null,
+    const venda={id:uid(),caixaSessaoId:PdvCaixa.aberto.id,usuarioId:PdvCaixa.usuario.id,numero:await nextNumero(),criadaEm:new Date().toISOString(),dia:today(),caixa:CFG.caixa,operador:PdvCaixa.usuario.nome,vendedorId:PdvCaixa.vendedor()?(PdvCaixa.usuario.vendedorId||null):(CFG.vendedorId||null),
       cliente:cart.cliente?{id:cart.cliente.id,nome:cart.cliente.nome,fantasia:cart.cliente.fantasia||'',documento:cart.cliente.documento||''}:null,
       cpf:cart.cpf||'',itens:[...cart.itens.map(i=>({...i,total:itemTotal(i)})),...itemAcrescimo()],subtotal:semDesc()+acrescimo(),desconto:descTotal(),acrescimo:acrescimo(),taxaEntrega:taxaEnt(),obs:(cart.obs||'').trim(),total:tot,
       pagamentos:pags,recebido:pg,troco:Math.max(0,pg-tot),
@@ -1157,7 +1159,7 @@ async function renderVendas(){
   $('#fData').disabled=!PdvCaixa.admin();if(!PdvCaixa.admin())$('#fData').value=today();
   if(!$('#fData').value)$('#fData').value=today();
   const d=$('#fData').value,st=$('#fStatus').value;
-  const vs=(await DB.all('vendas')).filter(v=>PdvCaixa.diaPermitido(v.dia)&&(!d||v.dia===d)&&(!st||v.status===st)).sort((a,b)=>b.criadaEm.localeCompare(a.criadaEm));
+  const vs=(await DB.all('vendas')).filter(v=>minhaVenda(v)&&PdvCaixa.diaPermitido(v.dia)&&(!d||v.dia===d)&&(!st||v.status===st)).sort((a,b)=>b.criadaEm.localeCompare(a.criadaEm));
   $('#tVendas').innerHTML='<thead><tr><th>Venda</th><th>Hora</th><th>Cliente</th><th>Pagamento</th><th class="r">Total</th><th>Situação</th><th></th></tr></thead><tbody>'+
    (vs.map(v=>`<tr><td class="num">${esc(v.numero)}</td><td class="num">${new Date(v.criadaEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td>
    <td>${esc(v.cliente?(v.cliente.fantasia||v.cliente.nome):'Consumidor final')}</td><td>${esc(v.pagamentos.map(p=>p.nome).join(' + '))}</td>
@@ -1183,7 +1185,7 @@ $('#tVendas').addEventListener('click',async e=>{
 /* ================= caixa do dia ================= */
 async function caixaDados(d){
   if(!PdvCaixa.diaPermitido(d))throw Error('Somente o Master pode consultar outros dias.');
-  const all=await DB.all('vendas');const vs=all.filter(v=>v.dia===d&&v.status!=='cancelada');
+  const all=(await DB.all('vendas')).filter(minhaVenda);const vs=all.filter(v=>v.dia===d&&v.status!=='cancelada');
   const por={};vs.forEach(v=>v.pagamentos.forEach(p=>{por[p.nome]=por[p.nome]||{n:0,v:0};por[p.nome].n++;por[p.nome].v+=p.valorLiquido}));
   return{vs,por,canc:all.filter(v=>v.dia===d&&v.status==='cancelada').length,tot:vs.reduce((s,v)=>s+v.total,0),desc:vs.reduce((s,v)=>s+v.desconto,0)};
 }
