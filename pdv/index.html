@@ -1023,8 +1023,12 @@ function showReceipt(v,isNew){
   if(!v||!PdvCaixa.diaPermitido(v.dia)){toast('Seu acesso permite somente vendas de hoje.');return;}
   shown=v;$('#rcTitle').textContent=isNew?'Venda finalizada':'Venda '+v.numero;
   $('#rcSub').textContent=isNew?(v.troco?'Troco '+R$(v.troco):''):statusTxt(v.status);
-  $('#rcPaper').innerHTML=receiptHTML(v);openModal('#mRecibo');$('#rcNew').textContent=isNew?'Nova venda (Enter)':'Fechar';$('#rcNew').focus();
+  $('#rcPaper').innerHTML=receiptHTML(v)+(isNew?'':historicoHTML(v));openModal('#mRecibo');$('#rcNew').textContent=isNew?'Nova venda (Enter)':'Fechar';$('#rcNew').focus();
   if(isNew&&CFG.autoPrint)printHTML(receiptHTML(v));
+}
+function historicoHTML(v){
+  const h=(v.historicoAlteracoes||[]).filter(x=>!x.descartada);if(!h.length)return '';
+  return '<div class="historico-alt"><b>Histórico de alterações</b>'+h.map(x=>`<div class="hist-item"><div>${new Date(x.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · ${esc(x.operador||'')}${x.master?' (autorizado por '+esc(x.master)+')':''}</div><div>Motivo: ${esc(x.motivo||'')}</div>${(x.campos||[]).map(c=>`<div class="hist-campo"><b>${esc(c.campo)}</b>: ${esc(c.antes||'—')} → ${esc(c.depois||'—')}</div>`).join('')}</div>`).join('')+'</div>';
 }
 function printHTML(h){$('#print').innerHTML=h;try{setTimeout(()=>window.print(),60)}catch(e){}}
 $('#rcPrint').onclick=()=>printHTML(receiptHTML(shown));
@@ -1136,6 +1140,14 @@ setInterval(()=>Sync.checar(),60000);
 
 /* ================= últimas vendas ================= */
 const statusTxt=s=>({pendente:'Registrando no caixa',registrada:'Aguardando fechamento',fechada:'Caixa fechado · aguardando Bling',conferencia:'Conferir integração',enviada:'No Bling',erro:'Com erro',cancelada:'Cancelada',demo:'Demonstração'}[s]||s);
+function acoesVenda(v){
+  const ver=`<button class="lnk" data-ver="${v.id}">Ver</button>`;
+  if(v.status==='cancelada')return ver;
+  if(v.bling||v.status==='enviada')return ver+`<button class="lnk" disabled title="Venda já enviada ao Bling">Corrigir</button><div class="hint trava-bling">Venda já enviada ao Bling</div>`;
+  if(PdvCaixa.aberto?.id!==v.caixaSessaoId)return ver+`<button class="lnk" disabled title="Caixa fechado">Corrigir</button><div class="hint trava-bling">Caixa fechado: não pode ser alterada</div>`;
+  if(v.alteracaoPendente)return ver+`<button class="lnk" data-corrigir="${v.id}">Retomar correção</button>${PdvCaixa.admin()?`<button class="lnk" style="color:var(--red)" data-descartar="${v.id}">Descartar correção</button>`:''}`;
+  return ver+`<button class="lnk" data-corrigir="${v.id}">Corrigir</button>${PdvCaixa.admin()?`<button class="lnk" data-edit="${v.id}">Edição completa</button>`:''}<button class="lnk" style="color:var(--red)" data-excluir="${v.id}">Cancelar</button>`;
+}
 async function renderVendas(){
   $('#fData').disabled=!PdvCaixa.admin();if(!PdvCaixa.admin())$('#fData').value=today();
   if(!$('#fData').value)$('#fData').value=today();
@@ -1145,13 +1157,14 @@ async function renderVendas(){
    (vs.map(v=>`<tr><td class="num">${esc(v.numero)}</td><td class="num">${new Date(v.criadaEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td>
    <td>${esc(v.cliente?(v.cliente.fantasia||v.cliente.nome):'Consumidor final')}</td><td>${esc(v.pagamentos.map(p=>p.nome).join(' + '))}</td>
    <td class="r num">${R$(v.total)}</td><td><span class="tag ${v.status}">${statusTxt(v.status)}${v.bling&&v.bling.numero?' · nº '+esc(v.bling.numero):''}</span>${v.erro?`<div class="hint" style="white-space:normal;max-width:280px">${esc(v.erro)}</div>`:''}</td>
-   <td><button class="lnk" data-ver="${v.id}">Ver</button>${PdvCaixa.aberto?.id!==v.caixaSessaoId?'':v.alteracaoPendente?`<button class="lnk" data-edit="${v.id}">Retomar correção</button>${PdvCaixa.admin()?`<button class="lnk" style="color:var(--red)" data-descartar="${v.id}">Descartar correção</button>`:''}`:v.status!=='cancelada'&&!v.bling?`<button class="lnk" data-edit="${v.id}">Editar</button><button class="lnk" style="color:var(--red)" data-excluir="${v.id}">Cancelar</button>`:''}</td></tr>`).join('')||
+   <td>${acoesVenda(v)}</td></tr>`).join('')||
    '<tr><td colspan="7"><div class="nada" style="padding:24px">Nenhuma venda nesta data</div></td></tr>')+'</tbody>';
 }
 $('#fData').onchange=renderVendas;$('#fStatus').onchange=renderVendas;$('#btnSend').onclick=enviarAgora;
 $('#tVendas').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ver)showReceipt(await DB.get('vendas',b.dataset.ver),false);
+  if(b.dataset.corrigir)PdvAlteracoes.abrir(b.dataset.corrigir,'corrigir');
   if(b.dataset.edit)PdvAlteracoes.abrir(b.dataset.edit,'editar');
   if(b.dataset.excluir)PdvAlteracoes.abrir(b.dataset.excluir,'excluir');
   if(b.dataset.descartar){

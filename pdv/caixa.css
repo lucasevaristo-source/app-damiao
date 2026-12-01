@@ -46,3 +46,16 @@ body.pdv-locked .app{visibility:hidden;pointer-events:none}#pdvLogin{position:fi
 .fr-tabela tbody tr:first-child td{font-size:11pt}.fr-linha:has(+.fr-resultado)>:last-child{font-size:12pt}
 @media print{.fechamento-recibo .fr-titulo,.fechamento-recibo .fr-linha,.fechamento-recibo tr{break-inside:avoid}}
 .caixa-erro{white-space:pre-line}
+
+/* correções de venda e trava do Bling */
+.trava-bling{color:var(--red,#c62828);white-space:normal;font-size:12px}
+.lnk[disabled]{opacity:.45;cursor:not-allowed}
+.alteracao-responsavel{margin:6px 0;color:#334}
+.historico-alt{margin-top:10px;border-top:1px dashed #999;padding-top:6px;font-size:12px;text-align:left}
+.historico-alt .hist-item{margin-top:6px}.historico-alt .hist-campo{padding-left:8px}
+.fechamento-alteracoes{max-width:900px;margin:24px auto 0;text-align:left}
+.alt-resumo{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.alt-card{flex:1 1 160px;border:1px solid #d5dbe8;border-radius:10px;padding:10px;font-size:13px}.alt-card strong{display:block;font-size:22px}
+.alt-card.destaque{border-color:#f2b705;background:#fff8dc}
+.alt-tabela{overflow:auto}.alt-tabela table{width:100%;border-collapse:collapse;font-size:13px}.alt-tabela th,.alt-tabela td{border-bottom:1px solid #e3e7ef;padding:6px;text-align:left;vertical-align:top}
+.alt-destaque{background:#fff8dc}.alt-tag{background:#f2b705;color:#1a1a1a;border-radius:4px;padding:1px 5px;font-size:10px;font-weight:700}
