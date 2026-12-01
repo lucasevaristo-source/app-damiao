@@ -94,6 +94,9 @@ function permissoesAutorizar_(acao, u) {
 
 function permissoesPublicas_(u, resultado) {
   if (!u) return resultado;
+  if (u.ocultarResumoPedidos === 'sim') resultado.ocultarResumoPedidos = true;
+  var cidades = cidadesDoUsuario_(u);
+  if (cidades) resultado.cidadesClientes = cidades;
   var lista = permissoesDoUsuario_(u);
   if (lista) {
     resultado.permissoesApp = lista;

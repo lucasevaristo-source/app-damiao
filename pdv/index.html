@@ -881,8 +881,13 @@ function renderPick(){const ws=norm($('#pkSearch').value).split(/\s+/).filter(Bo
 $('#pkSearch').oninput=()=>{pk.sel=0;renderPick()};
 $('#pkSearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();pk.sel++;renderPick()}else if(e.key==='ArrowUp'){e.preventDefault();pk.sel=Math.max(0,pk.sel-1);renderPick()}else if(e.key==='Enter'){e.preventDefault();if(pk.view.length){closeModals();pk.onPick(pk.view[pk.sel])}}});
 $('#pkList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;closeModals();pk.onPick(pk.view[+b.dataset.i])});
+function clientesPdvVisiveis(){
+  const cidades=PdvCaixa.usuario?.cidadesClientes;
+  if(!Array.isArray(cidades))return CAT.clientes;
+  return CAT.clientes.filter(c=>(!c.uf||String(c.uf).trim().toUpperCase()==='SP')&&cidades.includes(String(c.cidade||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+}
 function pickCliente(){
-  openPicker('Cliente (F8)',[NOVO_CLI,null,...CAT.clientes],c=>c===NOVO_CLI?['+ Cadastrar novo cliente','Não achou? Cadastre na hora (vai para o Bling)']:c?[c.fantasia||c.nome,[c.fantasia&&c.fantasia!==c.nome?c.nome:'',c.documento,c.cidade].filter(Boolean).join(' · ')]:['Consumidor final - padrão',''],c=>{
+  openPicker('Cliente (F8)',[NOVO_CLI,null,...clientesPdvVisiveis()],c=>c===NOVO_CLI?['+ Cadastrar novo cliente','Não achou? Cadastre na hora (vai para o Bling)']:c?[c.fantasia||c.nome,[c.fantasia&&c.fantasia!==c.nome?c.nome:'',c.documento,c.cidade].filter(Boolean).join(' · ')]:['Consumidor final - padrão',''],c=>{
     if(c===NOVO_CLI){abrirNovoCliente($('#pkSearch').value);return}
     usarCliente(c)});
 }
