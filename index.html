@@ -718,15 +718,15 @@ function excluirPedidos(lista,depois){
 /* ---- estoque (Operacional, Administrador e Master) ---- */
 async function vEstoque(){
   M().innerHTML=`<div class="ph"><div><h1>Estoque</h1><p>Saldo do Bling. Lance aqui as entradas de mercadoria conforme chegam; saídas e ajustes só no Bling.</p></div>
-   <div class="toolbar"><button class="btn g" id="esnovo">Novo lançamento</button><button class="btn o sm" id="eslotes">Lançamentos</button><button class="btn o sm" id="eshist">Últimas entradas</button><button class="btn o sm" id="esimp">Imprimir conferência</button><button class="btn sm" id="esref">Atualizar</button></div></div>
+   <div class="toolbar">${podeUsar('estoqueEntrada')?'<button class="btn g" id="esnovo">Novo lançamento</button>':''}<button class="btn o sm" id="eslotes">Lançamentos</button><button class="btn o sm" id="eshist">Últimas entradas</button><button class="btn o sm" id="esimp">Imprimir conferência</button><button class="btn sm" id="esref">Atualizar</button></div></div>
    <div class="toolbar"><input class="inp" id="esb" placeholder="Buscar produto ou código" aria-label="Buscar"></div>
    <div class="scroll" id="est"><div class="empty"><b>Buscando o estoque no Bling…</b>Pode levar alguns segundos.</div></div>`;
   let L=[];
   const render=()=>{const q=norm($('#esb').value);const l=L.filter(x=>!q||norm(x.nome+' '+x.codigo).includes(q));
-    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th><th class="r">Saldo</th><th></th></tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td><td class="r num"><b>${x.saldo==null?'—':String(x.saldo).replace('.',',')}</b></td><td class="r"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
+    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th><th class="r">Saldo</th>${podeUsar('estoqueEntrada')?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td><td class="r num"><b>${x.saldo==null?'—':String(x.saldo).replace('.',',')}</b></td>${podeUsar('estoqueEntrada')?`<td class="r"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
   const carregar=async()=>{try{L=await api('estoqueSaldos',{},true);render()}catch(e){$('#est').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}};
   $('#esb').oninput=render;$('#esref').onclick=()=>{$('#est').innerHTML='<div class="empty"><b>Atualizando…</b></div>';carregar()};
-  $('#esnovo').onclick=()=>{if(!L.length){toast('Aguarde os produtos carregarem.');return}abrirLancamentoEstoque(L)};
+  if($('#esnovo'))$('#esnovo').onclick=()=>{if(!L.length){toast('Aguarde os produtos carregarem.');return}abrirLancamentoEstoque(L)};
   $('#eslotes').onclick=verLancamentosEstoque;
   $('#est').onclick=e=>{const b=e.target.closest('[data-ent]');if(!b)return;const x=L.find(y=>String(y.id)===b.dataset.ent);if(x)abrirLancamentoEstoque(L,x)};
   $('#esimp').onclick=()=>{if(!L.length){toast('Aguarde o estoque carregar.');return}
@@ -821,15 +821,18 @@ async function verLancamentosEstoque(){
 const GESTAO=()=>ME&&(ME.papel==='master'||ME.papel==='admin');
 const OPER=()=>ME&&ME.papel==='operacional';
 const GOP=()=>GESTAO()||OPER();
+const podeUsar=chave=>!Array.isArray(ME?.permissoesApp)||ME.permissoesApp.includes(chave);
 let VIEW='dashboard';
 function iniciarPainel(){
-  if(ME.papel==='caixa'){location.href='/pdv/';return}const MOT=ME.papel==='motorista';if(MOT)VIEW='rotas';const OPR=OPER();if(OPR&&VIEW==='dashboard')VIEW='pedidos';
-  const itens=MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf]]
-    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[]);
+  if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
+  const MOT=ME.papel==='motorista',OPR=OPER();
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf]]
+    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
+  if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
   <div class="adm"><aside class="side" id="side"><div class="top"><img src="${LOGO}" alt="Damião Burguer Shop"><div class="who"><b>${esc(ME.nome)}</b>${esc(ME.papelNome)}</div></div>
    <nav aria-label="Painel">${itens.map(([k,t,i])=>`<button data-v="${k}" aria-current="${k===VIEW}">${i}${t}</button>`).join('')}</nav>
-   <div class="bottom"><nav style="padding:0">${ME.papel==='motorista'?'':`<button data-loja>${ICON.loja}Ver a loja</button>`}<button data-conta>${ICON.user}Minha conta</button><button data-sair>${ICON.out}Sair</button></nav></div></aside>
+   <div class="bottom"><nav style="padding:0">${ME.papel!=='motorista'&&ME.papel!=='caixa'&&podeUsar('loja')?`<button data-loja>${ICON.loja}Ver a loja</button>`:''}${ME.papel!=='caixa'&&Array.isArray(ME.permissoesApp)&&podeUsar('caixa')?`<a class="btn o" href="/pdv/">${ICON.tab}PDV</a>`:''}<button data-conta>${ICON.user}Minha conta</button><button data-sair>${ICON.out}Sair</button></nav></div></aside>
    <main class="main" id="main"></main></div>`;
   $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.v){VIEW=b.dataset.v;$$('#side [data-v]').forEach(x=>x.setAttribute('aria-current',x===b));$('#side').classList.remove('open');abrirView()}
@@ -838,7 +841,7 @@ function iniciarPainel(){
     if(b.hasAttribute('data-sair'))sair();
   });
   $('#mmenu').onclick=()=>$('#side').classList.toggle('open');
-  abrirView();
+  if(VIEW)abrirView();else{$('#mtit').textContent='Painel';M().innerHTML='<div class="empty"><b>Nenhuma área disponível.</b></div>'}
 }
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
@@ -1778,24 +1781,65 @@ async function editarTabela(id,nome){
 }
 
 /* ---- usuários ---- */
+const PAPEIS_USUARIO=[['vendedor','Vendedor'],['operacional','Operacional'],['motorista','Motorista'],['caixa','Operador de caixa'],['admin','Administrador geral']];
+function desenharPermissoes(container, acesso, papel, selecionadas){
+  const disponiveis=acesso.perfis[papel]||[];
+  container.innerHTML=`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:16px 0;padding:12px"><legend>Funcionalidades permitidas</legend><p style="margin:0 0 10px">Marque os acessos que deseja liberar. O perfil base define o alcance dos dados e quais funções podem ser liberadas.</p><div class="grid2">${acesso.funcionalidades.map(([chave,rotulo])=>`<label style="display:flex;align-items:start;gap:8px"><input type="checkbox" name="permissao" value="${esc(chave)}" ${disponiveis.includes(chave)?(selecionadas.includes(chave)?'checked':''):'disabled'}><span>${esc(rotulo)}</span></label>`).join('')}</div></fieldset>`;
+}
+function permissoesMarcadas(container){
+  return Array.from(container.querySelectorAll('[name="permissao"]:checked:not(:disabled)'),campo=>campo.value);
+}
+function novoTipoUsuario(acesso){
+  const m=modal(`<header><h3>Novo tipo de usuário</h3><button data-fechar>×</button></header><div class="body"><div class="grid2"><div class="field"><label for="tipo-nome">Nome do tipo</label><input id="tipo-nome" maxlength="80" required></div><div class="field"><label for="tipo-base">Perfil base</label><select id="tipo-base">${PAPEIS_USUARIO.map(([chave,rotulo])=>`<option value="${chave}">${rotulo}</option>`).join('')}</select></div></div><div id="tipo-permissoes"></div></div><footer><button class="btn" id="tipo-salvar">Salvar tipo</button></footer>`,{wide:true});
+  const nome=m.querySelector('#tipo-nome'),base=m.querySelector('#tipo-base'),campos=m.querySelector('#tipo-permissoes'),salvar=m.querySelector('#tipo-salvar');
+  base.onchange=()=>desenharPermissoes(campos,acesso,base.value,[]);
+  base.onchange();
+  salvar.onclick=async()=>{
+    if(!nome.reportValidity())return;
+    salvar.disabled=true;
+    try{await api('salvarTipoUsuario',{nome:nome.value,papel:base.value,permissoes:permissoesMarcadas(campos)});toast('Tipo de usuário salvo');m.fechar();if(VIEW==='usuarios')vUsuarios()}
+    catch(e){falha(e);salvar.disabled=false}
+  };
+}
 async function vUsuarios(){
-  M().innerHTML=`<div class="ph"><div><h1>Usuários</h1><p>Master e Administrador geral veem tudo. Vendedor vê só os clientes atribuídos a ele.</p></div><button class="btn sm" id="un">Novo usuário</button></div><div class="scroll" id="ut"><div class="empty"><b>Carregando…</b></div></div>`;
-  let l=[],vb=[];try{[l,vb]=await Promise.all([api('listarUsuarios',{},true),api('vendedoresBling',{},true)])}catch(e){falha(e)}
+  const master=ME.papel==='master';
+  M().innerHTML=`<div class="ph"><div><h1>Usuários</h1></div><div class="toolbar">${master?'<button class="btn o sm" id="tipo-novo" disabled>Novo tipo de usuário</button>':''}${podeUsar('usuariosEditar')?'<button class="btn sm" id="un" disabled>Novo usuário</button>':''}</div></div><div class="scroll" id="ut"><div class="empty"><b>Carregando…</b></div></div>`;
+  const tabela=$('#ut');
+  let l,vb,acesso;
+  try{[l,vb,acesso]=await Promise.all([api('listarUsuarios',{},true),api('vendedoresBling',{},true),master?api('permissoesCadastro',{},true).catch(e=>{if(!/Ação desconhecida/.test(e.message))throw e;return null}):null])}catch(e){if(tabela.isConnected){tabela.innerHTML='<div class="empty">Não foi possível carregar os usuários.</div>';falha(e)}return}
+  if(!tabela.isConnected)return;
+  if(acesso){const botao=$('#tipo-novo');botao.disabled=false;botao.onclick=()=>novoTipoUsuario(acesso)}
   $('#ut').innerHTML=`<table class="t"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th class="r">Clientes</th><th>Último acesso</th><th>Situação</th></tr></thead><tbody>${l.map(u=>`<tr class="click" data-id="${u.id}"><td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td><td>${esc(u.papelNome)}</td><td class="r num">${u.papel==='vendedor'?u.clientes:u.papel==='motorista'?'—':'Todos'}</td><td>${dth(u.ultimoAcesso)||'—'}</td><td>${u.ativo==='sim'?'<span class="pill p-ok">Ativo</span>':'<span class="pill p-bad">Inativo</span>'}</td></tr>`).join('')}</tbody></table>`;
-  const ed=u=>{const n=!u;u=u||{papel:'vendedor',ativo:'sim'};const master=ME.papel==='master';
+  const ed=u=>{const n=!u;u=u||{papel:'vendedor',ativo:'sim'};
+    if(!master&&(u.papel==='admin'||u.papel==='master'||Array.isArray(u.permissoesApp)))return;
+    const personalizar=acesso&&u.papel!=='master';
     const m=modal(`<header><h3>${n?'Novo usuário':esc(u.nome)}</h3><button data-fechar>×</button></header><div class="body"><div class="grid2">
      <div class="field"><label for="u1">Nome</label><input id="u1" value="${esc(u.nome||'')}"></div><div class="field"><label for="u2">E-mail (login)</label><input id="u2" type="email" value="${esc(u.email||'')}"></div>
-     <div class="field"><label for="u3">Perfil</label><select id="u3" ${u.papel==='master'?'disabled':''}>${[['vendedor','Vendedor'],['operacional','Operacional'],['motorista','Motorista'],['caixa','Operador de caixa'],['admin','Administrador geral']].concat(u.papel==='master'?[['master','Master']]:[]).filter(([k])=>master||k==='vendedor'||k==='motorista'||k===u.papel).map(([k,l])=>`<option value="${k}" ${k===u.papel?'selected':''}>${l}</option>`).join('')}</select></div>
+     <div class="field"><label for="u3">${personalizar?'Tipo de usuário':'Perfil'}</label><select id="u3" ${u.papel==='master'?'disabled':''}>${PAPEIS_USUARIO.concat(u.papel==='master'?[['master','Master']]:[]).filter(([k])=>master||k==='vendedor'||k==='motorista'||k===u.papel).map(([k,l])=>`<option value="${k}" ${k===u.papel&&!u.tipoUsuarioId?'selected':''}>${l}</option>`).join('')}${personalizar?acesso.tipos.map(t=>`<option value="tipo:${esc(t.id)}" ${t.id===u.tipoUsuarioId?'selected':''}>${esc(t.nome)}</option>`).join(''):''}</select></div>
      <div class="field"><label for="u4">Vendedor no Bling</label><select id="u4"><option value="">— Nenhum —</option>${vb.map(v=>`<option value="${v.id}" ${String(v.id)===String(u.blingVendedorId)?'selected':''}>${esc(v.nome)}</option>`).join('')}</select></div>
      ${['admin','master'].includes(u.papel)||n?`<div class="field"><label>Entregas</label><label style="display:flex;gap:8px;align-items:center;height:42px"><input type="checkbox" id="u8" ${u.tambemMotorista==='sim'?'checked':''}> Também faz entregas (aparece como motorista)</label></div>`:''}
      <div class="field"><label for="u7">WhatsApp (avisos de pedido)</label><input id="u7" inputmode="tel" placeholder="(15) 99999-9999" value="${esc(u.telefone||'')}"></div>
      <div class="field"><label for="u5">${n?'Senha (deixe vazio para gerar)':'Nova senha (opcional)'}</label><input id="u5" type="password" autocomplete="new-password"></div>
      ${!n&&u.papel!=='master'?`<div class="field"><label for="u6">Situação</label><select id="u6"><option value="sim" ${u.ativo==='sim'?'selected':''}>Ativo</option><option value="nao" ${u.ativo!=='sim'?'selected':''}>Inativo</option></select></div>`:''}
-    </div><div style="font-size:13px;color:var(--muted)">O vendedor do Bling é usado nos pedidos enviados ao Bling, para os relatórios por vendedor de lá. A cada pedido novo, o vendedor do cliente recebe aviso no e-mail acima e no WhatsApp.</div></div><footer><button class="btn" id="usv">Salvar</button></footer>`);
-    m.querySelector('#usv').onclick=async()=>{const v=id=>{const e=m.querySelector(id);return e?e.value:undefined};try{const r=await api('salvarUsuario',{id:u.id,nome:v('#u1'),email:v('#u2'),papel:u.papel==='master'?'master':v('#u3'),blingVendedorId:v('#u4'),telefone:v('#u7'),tambemMotorista:m.querySelector('#u8')?(m.querySelector('#u8').checked?'sim':''):undefined,senha:v('#u5')||undefined,ativo:v('#u6')});
-      if(r.senhaGerada){m.querySelector('.body').innerHTML=`<div class="msg ok" style="font-size:16px">Usuário criado. Senha temporária: <b>${esc(r.senhaGerada)}</b></div><p style="margin:0">Passe para a pessoa e peça para trocar em "Minha conta".</p>`;m.querySelector('#usv').remove()}else{toast('Usuário salvo');m.fechar()}vUsuarios()}catch(x){falha(x)}}};
-  $('#un').onclick=()=>ed(null);
-  $('#ut').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr)ed(l.find(u=>u.id===tr.dataset.id))};
+    </div>${personalizar?'<div id="u-permissoes"></div>':''}<div style="font-size:13px;color:var(--muted)">O vendedor do Bling é usado nos pedidos enviados ao Bling, para os relatórios por vendedor de lá. A cada pedido novo, o vendedor do cliente recebe aviso no e-mail acima e no WhatsApp.</div></div><footer><button class="btn" id="usv">Salvar</button></footer>`,{wide:!!personalizar});
+    const campoTipo=m.querySelector('#u3'),campos=m.querySelector('#u-permissoes'),salvar=m.querySelector('#usv');
+    const tipo=()=>acesso?.tipos.find(t=>campoTipo.value===`tipo:${t.id}`);
+    const papel=()=>tipo()?.papel||campoTipo.value;
+    if(personalizar){
+      const desenhar=selecionadas=>desenharPermissoes(campos,acesso,papel(),selecionadas??tipo()?.permissoes??(n?[]:acesso.perfis[papel()]||[]));
+      desenhar(u.permissoesApp);campoTipo.onchange=()=>desenhar();
+    }
+    salvar.onclick=async()=>{
+      const v=id=>m.querySelector(id)?.value;
+      const adicionais=personalizar?{tipoUsuarioId:tipo()?.id||'',permissoesApp:permissoesMarcadas(campos)}:{};
+      salvar.disabled=true;
+      try{const r=await api('salvarUsuario',{id:u.id,nome:v('#u1'),email:v('#u2'),papel:papel(),blingVendedorId:v('#u4'),telefone:v('#u7'),tambemMotorista:m.querySelector('#u8')?(m.querySelector('#u8').checked?'sim':''):undefined,senha:v('#u5')||undefined,ativo:v('#u6'),...adicionais});
+        if(r.senhaGerada){m.querySelector('.body').innerHTML=`<div class="msg ok" style="font-size:16px">Usuário criado. Senha temporária: <b>${esc(r.senhaGerada)}</b></div><p style="margin:0">Passe para a pessoa e peça para trocar em "Minha conta".</p>`;salvar.remove()}else{toast('Usuário salvo');m.fechar()}
+        if(VIEW==='usuarios')vUsuarios();
+      }catch(x){falha(x);salvar.disabled=false}
+    };
+  };
+  if(podeUsar('usuariosEditar')){$('#un').disabled=false;$('#un').onclick=()=>ed(null);tabela.onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr)ed(l.find(u=>u.id===tr.dataset.id))}}
 }
 
 /* ---- configurações ---- */
