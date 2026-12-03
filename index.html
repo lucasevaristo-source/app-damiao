@@ -330,9 +330,16 @@ function api(acao,dados,quieto){
     const fim=()=>{if(!quieto)busy(false)};
     const trata=r=>{fim();r=typeof r==='string'?JSON.parse(r):r;if(r.ok)ok(r.r);else{if(/sessão expirou/i.test(r.erro)){sair(true)}ko(new Error(r.erro))}};
     if(!window.google||!google.script){
-      if(!API_URL.startsWith('http')){fim();ko(new Error('Abra o App pelo endereço da Damião.'));return}
-      fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:1,acao,dados:dados||{},token:TOKEN})})
-        .then(x=>x.text()).then(trata).catch(()=>{fim();ko(new Error(navigator.onLine?'Sem conexão com o servidor. Tente de novo.':'Você está sem internet.'))});return}
+      if(!API_URL.startsWith('http')){fim();ko(new Error('Abra o App pelo endereço da Damião.'));return}      /* 03/12/2026: o Google às vezes não entrega a resposta e o App ficava "carregando" para sempre.
+         Consulta: espera até 20 s e tenta de novo sozinha (até 3 vezes). Gravação: não repete (para não duplicar), avisa após 75 s. */
+      const grava=/^(salvar|criar|cadastrar|enviar|aprovar|vincular|mudar|redefinir|importar|primeiro|editar|excluir|pedidoPainel|marcar|finalizar|cancelar|finBaixar|finNovo|estoqueLancamento|estoqueEntrada|cupomSalvar|regraSalvar|upsellSalvar|cadSalvar|cadExcluir|pausar|produtosDefinir|atualizarCatalogo|testar|avisar|pdv(Abrir|Fechar|Movimento|NovoCliente|AlterarVenda))/.test(acao);
+      const corpo=JSON.stringify({app:1,acao,dados:dados||{},token:TOKEN}),limite=grava?75000:20000,maxTent=grava?1:3;
+      const tentar=n=>{const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),limite);
+        fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:corpo,signal:ctl?ctl.signal:undefined})
+          .then(x=>x.text()).then(t=>{clearTimeout(tm);try{trata(t)}catch(er){ko(new Error('Resposta inválida do servidor. Tente de novo.'))}})
+          .catch(e=>{clearTimeout(tm);if(n<maxTent&&navigator.onLine){setTimeout(()=>tentar(n+1),600*n);return}
+            fim();ko(new Error(!navigator.onLine?'Você está sem internet.':e&&e.name==='AbortError'?(grava?'O servidor demorou para responder. Confira se foi salvo antes de tentar de novo.':'O servidor demorou para responder. Tente de novo.'):'Sem conexão com o servidor. Tente de novo.'))});};
+      tentar(1);return}
     google.script.run.withSuccessHandler(r=>{fim();r=JSON.parse(r);if(r.ok)ok(r.r);else{if(/sessão expirou/i.test(r.erro)){sair(true)}ko(new Error(r.erro))}})
       .withFailureHandler(e=>{fim();ko(new Error('Sem conexão com o servidor. Tente de novo.'))}).api(acao,dados||{},TOKEN);
   });
