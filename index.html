@@ -1470,15 +1470,10 @@ function comprovantePedido(p){
     ${p.frete?`<div class="pr-pedido-total"><span>Frete</span><span>${R$(p.frete)}</span></div>`:''}<div class="pr-pedido-total"><b>TOTAL</b><b>${R$(p.total)}</b></div>
     ${p.obs?`<div class="pr-pedido-cliente"><b>Observações</b><div>${esc(p.obs)}</div></div>`:''}<div class="pr-pedido-fim">Separado por: ___________________<br><br>Conferido por: ___________________<p>Comprovante de pedido · Sem valor fiscal</p></div></section>`;
 }
-/* um trabalho de impressão por pedido: a Elgin corta o papel no fim de cada trabalho, então sai um comprovante cortado por pedido */
-async function imprimirPedidosSelecionados(pedidos){if(!pedidos.length){toast('Selecione pelo menos um pedido.');return}
-  if(pedidos.length===1){imprimir(comprovantePedido(pedidos[0]),'size:auto;margin:0');return}
-  $('#pageSize').textContent='@media print{@page{size:auto;margin:0}}';
-  for(let i=0;i<pedidos.length;i++){toast('Imprimindo pedido '+(i+1)+' de '+pedidos.length);$('#printArea').innerHTML=comprovantePedido(pedidos[i]);
-    await new Promise(r=>setTimeout(r,150));
-    await new Promise(res=>{let ok=false;const fim=()=>{if(!ok){ok=true;res()}};window.addEventListener('afterprint',fim,{once:true});try{window.print()}catch(e){toast('A impressão foi bloqueada pelo navegador')}setTimeout(fim,400)});
-    await new Promise(r=>setTimeout(r,500));}
-  $('#printArea').innerHTML='';}
+/* todos os pedidos numa única impressão, um por página: o driver da térmica (POS80) está em "Cut After Page", então sai um comprovante cortado por pedido */
+function imprimirPedidosSelecionados(pedidos){if(!pedidos.length){toast('Selecione pelo menos um pedido.');return}
+  imprimir(pedidos.map(comprovantePedido).join(''),'size:auto;margin:0');
+  if(pedidos.length>1)toast(pedidos.length+' pedidos enviados para impressão');}
 function imprimirPedido(p){imprimirPedidosSelecionados([p]);}
 /* Pedidos de um romaneio: usa o pedido completo quando o usuário pode consultar pedidos; o motorista (sem essa permissão) imprime com os dados da própria parada. */
 async function imprimirPedidosRomaneio(r,paradas){let l=[];
@@ -2048,7 +2043,7 @@ function mostrarRomaneio(r){
      <div class="acts"><a class="btn sm" target="_blank" rel="noopener" href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+enc(p.destino))}">Navegar</a>
       ${p.telefone?`<a class="btn o sm" target="_blank" rel="noopener" href="https://wa.me/55${String(p.telefone).replace(/\D/g,'').replace(/^55/,'')}">WhatsApp</a>`:''}
       ${p.status==='Entregue'?'<span class="pill p-ok">Entrega confirmada</span>':`<button class="btn sm g" data-ent="${p.pedidoId}" data-rev="${p.revisao}">Marcar entregue</button>`}
-      <button class="btn o sm" data-itens="${p.pedidoId}">Itens</button>${p.status!=='Entregue'&&p.telefone?`<button class="btn o sm" data-av="${p.pedidoId}">Avisar chegada</button>`:''}</div></div></div>`).join('')}
+      <button class="btn o sm" data-itens="${p.pedidoId}">Itens</button><button class="btn o sm" data-imp="${p.pedidoId}">Imprimir</button>${p.status!=='Entregue'&&p.telefone?`<button class="btn o sm" data-av="${p.pedidoId}">Avisar chegada</button>`:''}</div></div></div>`).join('')}
    <div class="endp"><span class="dot"></span>Chegada: ${esc(r.chegada)}</div></div>`;
   $('#rvolta').onclick=()=>{pararRastreio();vRotas()};
   $('#retq').onclick=()=>imprimirEtiquetas(r);$('#rimp').onclick=()=>imprimirRomaneio(r);
@@ -2066,6 +2061,7 @@ function mostrarRomaneio(r){
   $('.stops').onclick=async e=>{const av=e.target.closest('[data-av]');if(av){const p=r.paradas.find(x=>x.pedidoId===av.dataset.av);const w=r.whatsAuto?null:window.open('about:blank','_blank');
       try{const x=await api('avisarChegada',{pedidoId:p.pedidoId,minutos:p.eta||30});if(x.link){if(w)w.location.href=x.link;else location.href=x.link}else{if(w)w.close();if(x.enviado)toast('Aviso enviado pelo WhatsApp');else falha(new Error(x.erro||'Não consegui enviar'))}verRomaneio(r.id)}catch(err){if(w)w.close();falha(err)}return}
     const b=e.target.closest('[data-ent]');if(b){try{await api('marcarEntregue',{pedidoId:b.dataset.ent,revisao:+b.dataset.rev});toast(b.dataset.desf?'Entrega desfeita':'Entrega registrada');verRomaneio(r.id)}catch(x){falha(x)}return}
+    const ip=e.target.closest('[data-imp]');if(ip){const p=r.paradas.find(x=>x.pedidoId===ip.dataset.imp);if(p)imprimirPedidosRomaneio(r,[p]);return}
     const it=e.target.closest('[data-itens]');if(it){const p=r.paradas.find(x=>x.pedidoId===it.dataset.itens);const mi=modal(`<header><h3>Pedido #${p.numero} · ${esc(p.cliente)}</h3><button data-fechar>×</button></header><div class="body"><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Qtd.</th></tr></thead><tbody>${p.itens.map(i=>`<tr><td>${esc(i.nome)}</td><td class="r num">${i.qtd} ${esc(i.unidade||'')}</td></tr>`).join('')}</tbody></table></div></div><footer><button class="btn o" data-imp1>Imprimir pedido</button></footer>`);const b1=mi.querySelector('[data-imp1]');if(b1)b1.onclick=()=>imprimirPedidosRomaneio(r,[p])}};
 }
 function imprimir(html,pagina){$('#pageSize').textContent='@media print{@page{'+pagina+'}}';$('#printArea').innerHTML=html;setTimeout(()=>{try{window.print()}catch(e){toast('A impressão foi bloqueada pelo navegador')}},80)}
