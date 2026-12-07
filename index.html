@@ -1470,7 +1470,15 @@ function comprovantePedido(p){
     ${p.frete?`<div class="pr-pedido-total"><span>Frete</span><span>${R$(p.frete)}</span></div>`:''}<div class="pr-pedido-total"><b>TOTAL</b><b>${R$(p.total)}</b></div>
     ${p.obs?`<div class="pr-pedido-cliente"><b>Observações</b><div>${esc(p.obs)}</div></div>`:''}<div class="pr-pedido-fim">Separado por: ___________________<br><br>Conferido por: ___________________<p>Comprovante de pedido · Sem valor fiscal</p></div></section>`;
 }
-function imprimirPedidosSelecionados(pedidos){if(!pedidos.length){toast('Selecione pelo menos um pedido.');return}imprimir(pedidos.map(comprovantePedido).join(''),'size:auto;margin:0');}
+/* um trabalho de impressão por pedido: a Elgin corta o papel no fim de cada trabalho, então sai um comprovante cortado por pedido */
+async function imprimirPedidosSelecionados(pedidos){if(!pedidos.length){toast('Selecione pelo menos um pedido.');return}
+  if(pedidos.length===1){imprimir(comprovantePedido(pedidos[0]),'size:auto;margin:0');return}
+  $('#pageSize').textContent='@media print{@page{size:auto;margin:0}}';
+  for(let i=0;i<pedidos.length;i++){toast('Imprimindo pedido '+(i+1)+' de '+pedidos.length);$('#printArea').innerHTML=comprovantePedido(pedidos[i]);
+    await new Promise(r=>setTimeout(r,150));
+    await new Promise(res=>{let ok=false;const fim=()=>{if(!ok){ok=true;res()}};window.addEventListener('afterprint',fim,{once:true});try{window.print()}catch(e){toast('A impressão foi bloqueada pelo navegador')}setTimeout(fim,400)});
+    await new Promise(r=>setTimeout(r,500));}
+  $('#printArea').innerHTML='';}
 function imprimirPedido(p){imprimirPedidosSelecionados([p]);}
 async function vPedidos(){
   const STATUS_PED=SITUACOES;
