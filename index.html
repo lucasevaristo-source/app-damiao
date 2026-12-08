@@ -1994,6 +1994,11 @@ async function vRotas(){
   $('#rlist').onclick=e=>{const b=e.target.closest('[data-r]');if(b)verRomaneio(b.dataset.r)};
   carregar();
 }
+/* Locais de saída e chegada da rota: Loja, Fábrica ou outro endereço digitado */
+const LOCAIS_ROTA=[['loja','Loja','Rua Sete de Setembro, 1077, Vila Doutor Laurindo, Tatuí - SP, 18271-590'],['fabrica','Fábrica','Rua Doutor Coutinho, 1233, Jardim Marabá, Itapetininga - SP, 18200-358']];
+function selLocalRota(id,atual){const n=s=>norm(String(s||'')).replace(/[^a-z0-9]/g,'');const achado=LOCAIS_ROTA.find(l=>n(l[2])===n(atual));const v=achado?achado[0]:(atual?'outro':'loja'),end=achado?achado[2]:(atual||LOCAIS_ROTA[0][2]);
+  return `<select id="${id}Sel" class="inp">${LOCAIS_ROTA.map(([k,t,e])=>`<option value="${k}" ${v===k?'selected':''}>${t} · ${esc(e)}</option>`).join('')}<option value="outro" ${v==='outro'?'selected':''}>Outro endereço…</option></select><input id="${id}" class="inp" style="margin-top:6px" value="${esc(end)}" ${v==='outro'?'':'hidden'} placeholder="Rua, número, bairro, cidade - UF, CEP">`}
+function ligarLocalRota(id){const s=$('#'+id+'Sel'),i=$('#'+id);if(!s)return;s.onchange=()=>{const l=LOCAIS_ROTA.find(x=>x[0]===s.value);if(l){i.value=l[2];i.hidden=true}else{i.hidden=false;i.value='';i.focus()}}}
 async function novoRomaneio(){
   const g=GOP();
   M().innerHTML=`<div class="ph"><div><h1>Novo romaneio</h1><p>Selecione os pedidos pendentes pela data do pedido e confira a quantidade de caixas de cada um.</p></div><button class="btn o sm" id="nrv">Voltar</button></div><div id="nrb"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
@@ -2002,13 +2007,14 @@ async function novoRomaneio(){
   try{[peds,cfgR,mots]=await Promise.all([api('pedidosParaEntrega',{},true),api('configRota',{},true),g?api('listarMotoristas',{},true):Promise.resolve([])])}catch(e){$('#nrb').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
   const sel=new Set();
   $('#nrb').innerHTML=`<div class="card" style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
-     <div class="field"><label for="rp">Ponto de partida</label><input id="rp" value="${esc(cfgR.partida)}"></div>
-     <div class="field"><label for="rc">Ponto de chegada</label><input id="rc" value="${esc(cfgR.chegada)}"></div>
+     <div class="field"><label for="rpSel">Ponto de partida</label>${selLocalRota('rp',cfgR.partida)}</div>
+     <div class="field"><label for="rcSel">Ponto de chegada</label>${selLocalRota('rc',cfgR.chegada)}</div>
      <div class="field"><label for="rd">Data da entrega</label><input id="rd" type="date" value="${hojeStr()}"></div>
      ${g?`<div class="field"><label for="rm">Motorista</label><select id="rm"><option value="">— Escolher depois —</option>${mots.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select></div>`:''}</div>
    <div class="toolbar" style="margin-top:12px"><div class="field"><label for="rdata">Data do pedido (opcional)</label><input id="rdata" type="date"></div><div class="field"><label for="rb">Cliente ou cidade</label><input class="inp" id="rb" placeholder="Filtrar por cliente ou cidade" aria-label="Filtrar"></div><span id="rsel" style="color:var(--muted);font-size:14px"></span></div>
    <div class="scroll" style="margin-top:8px">${peds.length?`<table class="t"><thead><tr><th><input type="checkbox" class="chk" id="rall" aria-label="Marcar todos"></th><th>Pedido</th><th>Cliente</th><th>Cidade</th><th>Endereço</th><th>Situação</th><th class="r">Total</th><th class="r" style="width:110px">Caixas</th></tr></thead><tbody id="rtb">${peds.map(p=>`<tr data-id="${p.id}" data-dia="${esc(p.dataDia||String(p.data).slice(0,10))}" data-busca="${esc(norm(p.cliente+' '+p.cidade))}"><td><input type="checkbox" class="chk" data-s="${p.id}" aria-label="Incluir pedido ${p.numero}"></td><td class="num"><b>#${p.numero}</b><div style="font-size:12px;color:var(--muted)">${dt(p.data)}</div></td><td>${esc(p.cliente)}</td><td>${esc(p.cidade)}</td><td style="font-size:13px">${p.temEndereco?esc(p.endereco):'<span class="pill p-bad">Sem endereço</span>'}</td><td>${pillStatus(p.status)}</td><td class="r num">${R$(p.total)}</td><td class="r"><input class="inp num" data-cx="${p.id}" value="${p.caixas}" inputmode="numeric" style="height:36px;width:80px;text-align:right" aria-label="Caixas do pedido ${p.numero}"></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido aguardando entrega</b>Pedidos finalizados, enviados ao Bling, em rota ou cancelados não aparecem aqui.</div>'}</div>
    ${peds.length?'<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn g" id="rgerar" style="height:48px">Gerar romaneio e rota otimizada</button></div>':''}`;
+  ligarLocalRota('rp');ligarLocalRota('rc');
   if(!peds.length)return;
   const upd=()=>{$('#rsel').textContent=sel.size?sel.size+' pedido(s) · '+[...sel].reduce((s,id)=>s+(+$(`[data-cx="${id}"]`).value||1),0)+' caixa(s)':'Nenhum pedido marcado'};upd();
   $('#rtb').onchange=e=>{const s=e.target.dataset.s;if(s){e.target.checked?sel.add(s):sel.delete(s)}upd()};
@@ -2017,6 +2023,7 @@ async function novoRomaneio(){
   $('#rb').oninput=filtrar;
   $('#rdata').onchange=()=>{sel.clear();$('#rtb [data-s]').forEach(c=>c.checked=false);filtrar();upd()};
   $('#rgerar').onclick=async()=>{if(!sel.size){toast('Marque os pedidos que vão sair');return}
+    if(!$('#rp').value.trim()||!$('#rc').value.trim()){toast('Informe o endereço de partida e de chegada');return}
     const caixas={};[...sel].forEach(id=>caixas[id]=+$(`[data-cx="${id}"]`).value||1);
     const ordemTela=peds.filter(p=>sel.has(p.id)).map(p=>p.id);
     try{toast('Calculando a melhor rota no Google Maps…');const r=await api('criarRomaneio',{pedidoIds:ordemTela,caixas,partida:$('#rp').value.trim(),chegada:$('#rc').value.trim(),data:$('#rd').value,dataPedido:$('#rdata').value,motoristaId:g?$('#rm').value:''});mostrarRomaneio(r)}catch(x){falha(x)}};
