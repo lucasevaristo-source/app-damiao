@@ -333,7 +333,7 @@ function api(acao,dados,quieto){
     if(!window.google||!google.script){
       if(!API_URL.startsWith('http')){fim();ko(new Error('Abra o App pelo endereço da Damião.'));return}      /* 03/12/2026: o Google às vezes não entrega a resposta e o App ficava "carregando" para sempre.
          Consulta: espera até 12 s (pesadas 45 s) e tenta de novo sozinha (até 4 vezes). Gravação: não repete (para não duplicar), avisa após 75 s. */
-      const grava=/^(salvar|criar|cadastrar|enviar|aprovar|vincular|mudar|redefinir|importar|primeiro|editar|excluir|pedidoPainel|marcar|finalizar|cancelar|finBaixar|finNovo|estoqueLancamento|estoqueEntrada|cupomSalvar|regraSalvar|upsellSalvar|cadSalvar|cadExcluir|pausar|produtosDefinir|atualizarCatalogo|testar|avisar|pdv(Abrir|Fechar|Movimento|NovoCliente|AlterarVenda))/.test(acao);
+      const grava=/^(salvar|criar|cadastrar|enviar|aprovar|vincular|mudar|redefinir|importar|primeiro|editar|excluir|pedidoPainel|marcar|finalizar|cancelar|finBaixar|finNovo|estoqueLancamento|estoqueEntrada|estoqueMovimento|renomear|cupomSalvar|regraSalvar|upsellSalvar|cadSalvar|cadExcluir|pausar|produtosDefinir|atualizarCatalogo|testar|avisar|pdv(Abrir|Fechar|Movimento|NovoCliente|AlterarVenda))/.test(acao);
       const pesada=/^(fin|estoque|rel|catalogo|produtosPainel|pdv|listarRomaneios|abrirRomaneio|pedidosParaEntrega|vendedoresBling|cadListar)/.test(acao);
       const corpo=JSON.stringify({app:1,acao,dados:dados||{},token:TOKEN}),limite=grava?75000:pesada?45000:12000,maxTent=grava?1:4;
       const tentar=n=>{const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),limite);
@@ -1914,10 +1914,21 @@ async function vProdutos(){
 async function vTabelas(){
   M().innerHTML=`<div class="ph"><div><h1>Tabelas de preço</h1><p>Produtos sem preço na tabela usam o preço do Bling.</p></div><button class="btn sm" id="tn">Nova tabela</button></div><div class="scroll" id="tt"><div class="empty"><b>Carregando…</b></div></div>`;
   let l=[];try{l=await api('listarTabelas',{},true)}catch(e){falha(e)}
-  $('#tt').innerHTML=`<table class="t"><thead><tr><th>Tabela</th><th class="r">Preços próprios</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td><b>${esc(t.nome)}</b></td><td class="r num">${t.id==='padrao'?'—':t.itens}</td><td class="r">${t.id==='padrao'?'<span style="color:var(--muted);font-size:13px">Preço do Bling</span>':`<button class="btn o sm" data-ed="${t.id}">Editar preços</button>`}</td></tr>`).join('')}</tbody></table>`;
+  $('#tt').innerHTML=`<table class="t"><thead><tr><th>Tabela</th><th class="r">Preços próprios</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td><b>${esc(t.nome)}</b></td><td class="r num">${t.id==='padrao'?'—':t.itens}</td><td class="r" style="white-space:nowrap">${t.id==='padrao'?'<span style="color:var(--muted);font-size:13px">Preço do Bling</span>':`<button class="btn o sm" data-ed="${t.id}">Editar preços</button>`}${GESTAO()?` <button class="btn o sm" data-ren="${t.id}">Editar nome</button>${t.id==='padrao'?'':` <button class="btn o sm" data-del="${t.id}" style="color:var(--bad)">Excluir</button>`}`:''}</td></tr>`).join('')}</tbody></table>`;
   $('#tn').onclick=async()=>{const m=modal(`<header><h3>Nova tabela</h3><button data-fechar>×</button></header><div class="body"><div class="field"><label for="tnn">Nome</label><input id="tnn" placeholder="Ex.: Jundiaí"></div></div><footer><button class="btn" id="tns">Criar</button></footer>`);
     m.querySelector('#tns').onclick=async()=>{try{const id=await api('salvarTabela',{nome:m.querySelector('#tnn').value});m.fechar();editarTabela(id,m.querySelector('#tnn').value)}catch(x){falha(x)}}};
-  $('#tt').onclick=e=>{const b=e.target.closest('[data-ed]');if(b)editarTabela(b.dataset.ed,l.find(t=>t.id===b.dataset.ed).nome)};
+  $('#tt').onclick=e=>{const b=e.target.closest('[data-ed]');if(b){editarTabela(b.dataset.ed,l.find(t=>t.id===b.dataset.ed).nome);return}
+    const rn=e.target.closest('[data-ren]');if(rn){const t=l.find(x=>x.id===rn.dataset.ren);const m=modal(`<header><h3>Editar nome da tabela</h3><button data-fechar>×</button></header><div class="body"><div class="field"><label for="trn">Nome</label><input id="trn" maxlength="60" value="${esc(t.nome)}"></div></div><footer><button class="btn" id="trs">Salvar nome</button></footer>`);
+      const inp=m.querySelector('#trn');inp.focus();inp.select();
+      m.querySelector('#trs').onclick=async()=>{const nome=inp.value.trim();if(!nome){toast('Informe o nome.');return}try{await api('renomearTabela',{id:t.id,nome});toast('Nome atualizado');m.fechar();vTabelas()}catch(x){falha(x)}};return}
+    const dl=e.target.closest('[data-del]');if(dl){const t=l.find(x=>x.id===dl.dataset.del),outras=l.filter(x=>x.id!==t.id);
+      const m=modal(`<header><h3>Excluir tabela ${esc(t.nome)}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:12px">
+        <div class="msg bad">Os ${t.itens} preço(s) próprios desta tabela serão apagados. Isso não pode ser desfeito.</div>
+        ${t.clientes?`<p><b>${t.clientes} cliente(s)</b> usam esta tabela. Para qual tabela eles vão?</p>`:'<p>Nenhum cliente usa esta tabela.</p>'}
+        <div class="field"${t.clientes?'':' hidden'}><label for="tdm">Mover clientes para</label><select class="inp" id="tdm">${outras.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}${x.id==='padrao'?' (preço do Bling)':''}</option>`).join('')}</select></div></div>
+        <footer><button class="btn o" data-fechar>Cancelar</button><button class="btn" id="tds" style="background:var(--bad);border-color:var(--bad)">Excluir tabela</button></footer>`);
+      m.querySelector('#tds').onclick=async()=>{const bt=m.querySelector('#tds');bt.disabled=true;bt.textContent='Excluindo…';try{const r=await api('excluirTabela',{id:t.id,moverPara:m.querySelector('#tdm').value});toast(`Tabela excluída${r.clientesMovidos?' · '+r.clientesMovidos+' cliente(s) movidos':''}`);m.fechar();vTabelas()}catch(x){bt.disabled=false;bt.textContent='Excluir tabela';falha(x)}}}
+  };
 }
 async function editarTabela(id,nome){
   let cat;try{cat=await api('produtosPainel',{tabelaId:id})}catch(e){falha(e);return}
