@@ -150,6 +150,7 @@ table.t{width:100%;border-collapse:collapse;background:var(--bg)}
 .cat-det{border-top:1px solid var(--line);padding:10px 0}.cat-det summary{cursor:pointer;font-weight:700;font-family:var(--fd);color:var(--bar)}
 .cat-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 12px}.cat-ck{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}.cat-ck small{color:var(--muted)}
 .cat-share{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eseq{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}.eitem{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:10px 12px;background:var(--card,#fff)}.eitem .n{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--blue,#1d3fbb);color:#fff;font-weight:700;font-size:13px}.eitem.enovo{border-color:var(--yellow,#f5c400)}
 .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.rv-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rv-filtros{margin-bottom:14px}.rv-duas{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:980px){.rv-duas{grid-template-columns:1fr}}
 .rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.rel-card{padding:18px;display:flex;flex-direction:column;gap:10px}.rel-card h3{font-size:17px;color:var(--bar)}.rel-card p{color:var(--muted);font-size:14px;margin:0}.rel-info{font-size:13px;background:var(--page);border-radius:8px;padding:8px 10px}.rel-card>.btn{margin-top:auto}
 .fin-abas{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:4px 0 14px;overflow-x:auto}.fin-abas button{padding:10px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}.fin-abas button[aria-selected=true]{color:var(--blue-ink);border-color:var(--blue)}
@@ -838,7 +839,7 @@ let VIEW='dashboard';
 function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
   const MOT=ME.papel==='motorista',OPR=OPER();
-  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[])
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota]]:[])
     .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
@@ -859,7 +860,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1971,13 +1972,13 @@ function iniciarRastreio(romId,onEstado){
 async function vRotas(){
   const g=GOP(),gg=GESTAO();
   M().innerHTML=`<div class="ph"><div><h1>${g?'Rotas e entregas':'Minhas rotas'}</h1><p>Escolha os pedidos do dia, gere o romaneio, imprima as etiquetas e siga a rota pelo Google Maps.</p></div>
-   <div class="toolbar">${gg?'<button class="btn o sm" id="rlive">Acompanhar motoristas</button>':''}<button class="btn y" id="rnovo">${ICON.novo.replace('<svg','<svg width="18" height="18"')}Novo romaneio</button></div></div>
+   <div class="toolbar">${gg?'<button class="btn o sm" id="rlive">Acompanhar motoristas</button>':''}${ME.papel==='vendedor'?'':`<button class="btn y" id="rnovo">${ICON.novo.replace('<svg','<svg width="18" height="18"')}Novo romaneio</button>`}</div></div>
    <div class="tabs" role="tablist" style="max-width:420px;margin-bottom:12px"><button data-rt="abertos" aria-pressed="true">Romaneios abertos</button><button data-rt="rel" aria-pressed="false">Relatório</button></div>
    <div id="rfilt" class="toolbar" hidden><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">De<input type="date" class="inp" id="rdi" style="width:170px" value="${hojeStr().slice(0,8)}01"></label><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Até<input type="date" class="inp" id="rdf" style="width:170px" value="${hojeStr()}"></label>
     <label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Situação<select class="inp" id="rst" style="width:190px"><option value="">Todas</option><option value="abertos">Abertos (Aberto + Em andamento)</option><option>Aberto</option><option>Em andamento</option><option>Concluído</option><option>Cancelado</option></select></label>
     <button class="btn sm" id="rbus" style="align-self:flex-end">Pesquisar</button><button class="btn o sm" id="rprt" style="align-self:flex-end">Imprimir relatório</button></div>
    <div id="rlist"><div class="empty"><b>Carregando…</b></div></div>`;
-  $('#rnovo').onclick=novoRomaneio;if(gg)$('#rlive').onclick=acompanhar;
+  if($('#rnovo'))$('#rnovo').onclick=novoRomaneio;if(gg)$('#rlive').onclick=acompanhar;
   let aba='abertos',ULT=[];
   const pill=s=>`<span class="pill ${s==='Concluído'?'p-ok':s==='Cancelado'?'p-bad':s==='Em andamento'?'p-info':'p-wait'}">${esc(s)}</span>`;
   const cards=l=>l.length?`<div class="rcards">${l.map(r=>`<button class="rcard" data-r="${r.id}"><span style="display:flex;justify-content:space-between;align-items:center"><b>Romaneio ${r.numero}</b>${pill(r.status)}</span><span>${dt(r.data+'T12:00:00')} · ${r.entregues}/${r.paradas} entrega${r.paradas>1?'s':''} · ${r.km.toLocaleString('pt-BR')} km</span><span style="color:var(--muted);font-size:13px">${r.motorista?'Motorista: '+esc(r.motorista):'Sem motorista definido'}</span></button>`).join('')}</div>`:'<div class="empty"><b>Nenhum romaneio aberto</b>Clique em "Novo romaneio" para montar a rota do dia. Os finalizados ficam no Relatório.</div>';
@@ -2020,6 +2021,44 @@ async function novoRomaneio(){
     const ordemTela=peds.filter(p=>sel.has(p.id)).map(p=>p.id);
     try{toast('Calculando a melhor rota no Google Maps…');const r=await api('criarRomaneio',{pedidoIds:ordemTela,caixas,partida:$('#rp').value.trim(),chegada:$('#rc').value.trim(),data:$('#rd').value,dataPedido:$('#rdata').value,motoristaId:g?$('#rm').value:''});mostrarRomaneio(r)}catch(x){falha(x)}};
 }
+/* ---- editar romaneio aberto: sequência, incluir e retirar pedidos (Master, Admin, Vendedor) ---- */
+async function editarRomaneioTela(r){
+  const VEND=ME.papel==='vendedor';
+  let disp=[];
+  const fixas=r.paradas.filter(p=>p.status==='Entregue'),seq=r.paradas.filter(p=>p.status!=='Entregue').map(p=>({id:p.pedidoId,numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status,novo:false}));
+  const caixas={};
+  M().innerHTML=`<div class="ph"><div><h1>Editar romaneio ${r.numero}</h1><p>Mude a sequência com as setas, retire pedidos que não vão mais nesta rota e inclua pedidos novos. Pedidos entregues não mudam.</p></div><button class="btn o sm" id="evolta">Voltar sem salvar</button></div>
+   <div class="card" style="padding:16px"><h3 style="margin-top:0">Sequência de entrega</h3>
+    ${fixas.length?`<div style="font-size:13px;color:var(--muted);margin-bottom:6px">Já entregues (ficam no começo): ${fixas.map(p=>'#'+esc(p.numero)+' '+esc(p.cliente)).join(' · ')}</div>`:''}
+    <ol id="eseq" class="eseq"></ol>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="eotim"> Reorganizar as entregas pendentes pela melhor rota do Google Maps (ignora a ordem acima)</label></div>
+   <div class="card" style="padding:16px;margin-top:14px"><h3 style="margin-top:0">Incluir pedidos</h3>${VEND?'<p style="font-size:13px;color:var(--muted);margin-top:-6px">Aparecem só os pedidos dos seus clientes.</p>':''}
+    <div class="toolbar"><input class="inp" id="eb" placeholder="Filtrar por cliente, cidade ou número" aria-label="Filtrar pedidos"></div><div id="edisp"><div class="empty"><b>Carregando pedidos…</b></div></div></div>
+   <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px"><button class="btn o" id="evolta2">Cancelar</button><button class="btn g" id="esalvar" style="height:48px">Salvar alterações do romaneio</button></div>`;
+  const voltar=()=>verRomaneio(r.id);$('#evolta').onclick=voltar;$('#evolta2').onclick=voltar;
+  const desenhaSeq=()=>{$('#eseq').innerHTML=seq.length?seq.map((p,i)=>`<li class="eitem${p.novo?' enovo':''}"><span class="n">${fixas.length+i+1}</span><div style="min-width:0;flex:1"><b>${esc(p.cliente)}</b>${p.novo?' <span class="pill p-info">Novo</span>':''}<div style="font-size:13px;color:var(--muted)">Pedido #${esc(p.numero)} · ${esc(p.cidade||'')} · ${p.caixas} cx · ${R$(p.total)}</div></div>
+     <button class="btn o sm" data-up="${i}" aria-label="Subir" ${i?'':'disabled'}>▲</button><button class="btn o sm" data-dn="${i}" aria-label="Descer" ${i<seq.length-1?'':'disabled'}>▼</button><button class="btn o sm" data-rm="${i}" style="color:var(--red)">Retirar</button></li>`).join(''):'<li class="empty" style="list-style:none"><b>Nenhum pedido pendente.</b> Inclua pedidos abaixo ou cancele o romaneio.</li>'};
+  $('#eseq').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.up){const i=+d.up;[seq[i-1],seq[i]]=[seq[i],seq[i-1]]}
+    else if(d.dn){const i=+d.dn;[seq[i+1],seq[i]]=[seq[i],seq[i+1]]}
+    else if(d.rm){const p=seq.splice(+d.rm,1)[0];if(p.novo)delete caixas[p.id];else disp.unshift({...p,retirado:true});desenhaDisp()}
+    desenhaSeq()};
+  const desenhaDisp=()=>{const q=norm($('#eb').value),l=disp.filter(p=>!seq.some(s=>s.id===p.id)&&(!q||norm(p.cliente+' '+p.cidade+' '+p.numero).includes(q)));
+    $('#edisp').innerHTML=l.length?`<div class="scroll"><table class="t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Cidade</th><th>Situação</th><th class="r">Total</th><th class="r" style="width:100px">Caixas</th><th></th></tr></thead><tbody>${l.map(p=>`<tr><td class="num">#${esc(p.numero)}</td><td>${esc(p.cliente)}</td><td>${esc(p.cidade||'')}</td><td>${p.retirado?'Retirado desta rota':esc(p.status||'')}</td><td class="r num">${R$(p.total)}</td><td class="r"><input type="number" min="1" class="inp" style="width:70px" data-cx="${p.id}" value="${p.caixas||1}"></td><td><button class="btn sm" data-add="${p.id}">Incluir</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>Nenhum pedido disponível</b>Só aparecem pedidos que ainda não estão em outro romaneio nem foram entregues.</div>'};
+  $('#edisp').onclick=e=>{const b=e.target.closest('[data-add]');if(!b)return;const p=disp.find(x=>x.id===b.dataset.add);if(!p)return;
+    const cx=Math.max(1,parseInt($(`[data-cx="${p.id}"]`).value,10)||1);
+    if(p.retirado){seq.push({...p,retirado:false})}else{caixas[p.id]=cx;seq.push({id:p.id,numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:cx,total:p.total,status:p.status,novo:true})}
+    desenhaSeq();desenhaDisp()};
+  $('#eb').oninput=desenhaDisp;
+  desenhaSeq();
+  try{disp=(await api('pedidosParaEntrega',{},true)).map(p=>({id:p.id,numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status}));desenhaDisp()}catch(x){$('#edisp').innerHTML=`<div class="msg bad">${esc(x.message)}</div>`}
+  $('#esalvar').onclick=async()=>{
+    const ids=fixas.map(p=>p.pedidoId).concat(seq.map(p=>p.id));
+    if(!seq.length&&!fixas.length){toast('O romaneio precisa de pelo menos um pedido. Para tirar todos, cancele o romaneio.');return}
+    const b=$('#esalvar');b.disabled=true;
+    try{toast('Salvando e recalculando a rota…');const nr=await api('editarRomaneio',{id:r.id,pedidoIds:ids,caixas,otimizar:$('#eotim').checked});toast('Romaneio atualizado.');mostrarRomaneio(nr)}
+    catch(x){b.disabled=false;falha(x)}};
+}
 async function verRomaneio(id){try{mostrarRomaneio(await api('abrirRomaneio',{id}))}catch(e){falha(e)}}
 function mostrarRomaneio(r){
   ROM_ATUAL=r;const g=GOP(),MOT=ME.papel==='motorista';
@@ -2032,7 +2071,7 @@ function mostrarRomaneio(r){
    ${r.aviso?`<div class="msg bad">${esc(r.aviso)}. Corrija o endereço do cliente e gere a rota de novo; essas paradas ficaram no fim da lista.</div>`:''}
    <div class="kpis"><div class="kpi hl"><span class="l">Entregues</span><span class="v num">${feitas} de ${r.paradas.length}</span><span class="s">${r.status}</span></div><div class="kpi"><span class="l">Distância</span><span class="v num">${r.km.toLocaleString('pt-BR')} km</span><span class="s">Rota otimizada pelo Google Maps</span></div><div class="kpi"><span class="l">Tempo dirigindo</span><span class="v num">${minTxt(r.minutos)}</span><span class="s">Sem contar as paradas</span></div><div class="kpi hy"><span class="l">Caixas</span><span class="v num">${cx}</span><span class="s">Uma etiqueta por caixa</span></div></div>
    <div class="toolbar">${trechos.map((u,i)=>`<a class="btn g" target="_blank" rel="noopener" href="${esc(u)}">${ICON.rota.replace('<svg','<svg width="18" height="18"')}${trechos.length>1?'Navegar trecho '+(i+1):'Navegar rota no Google Maps'}</a>`).join('')}
-     <button class="btn y" id="retq">Imprimir etiquetas</button><button class="btn o" id="rimp">Imprimir romaneio</button><button class="btn o" id="rpelg">Imprimir pedidos</button>${r.status!=='Cancelado'&&r.status!=='Concluído'?'<button class="btn g" id="rfin">Finalizar rota</button>':''}${g&&r.status!=='Cancelado'?'<button class="btn o" id="rcanc" style="color:var(--red)">Cancelar romaneio</button>':''}</div>
+     <button class="btn y" id="retq">Imprimir etiquetas</button><button class="btn o" id="rimp">Imprimir romaneio</button><button class="btn o" id="rpelg">Imprimir pedidos</button>${r.podeEditar?'<button class="btn y" id="redit">Editar romaneio</button>':''}${r.status!=='Cancelado'&&r.status!=='Concluído'&&ME.papel!=='vendedor'?'<button class="btn g" id="rfin">Finalizar rota</button>':''}${g&&r.status!=='Cancelado'?'<button class="btn o" id="rcanc" style="color:var(--red)">Cancelar romaneio</button>':''}</div>
    ${MOT||g?`<div class="livebar off" id="live"><span id="livetx">${MOT?'Ao sair para as entregas, toque em "Iniciar entregas" para o Master acompanhar você no mapa.':'O Master acompanha o motorista em "Acompanhar motoristas" enquanto o App estiver aberto no celular dele.'}</span>${MOT?'<button class="btn sm g" id="livebt">Iniciar entregas</button>':''}</div>`:''}
    <div class="stops"><div class="endp"><span class="dot"></span>Saída: ${esc(r.partida)}</div>
    ${r.paradas.map(p=>`<div class="stop ${p.status==='Entregue'?'ok':''}" data-p="${p.pedidoId}"><span class="n">${p.status==='Entregue'?'✓':p.ordem}</span><div style="min-width:0">
@@ -2048,6 +2087,7 @@ function mostrarRomaneio(r){
   $('#rvolta').onclick=()=>{pararRastreio();vRotas()};
   $('#retq').onclick=()=>imprimirEtiquetas(r);$('#rimp').onclick=()=>imprimirRomaneio(r);
   if($('#rpelg'))$('#rpelg').onclick=()=>imprimirPedidosRomaneio(r,r.paradas);
+  const ed=$('#redit');if(ed)ed.onclick=()=>{pararRastreio();editarRomaneioTela(r)};
   const fin=$('#rfin');if(fin)fin.onclick=()=>{const np=pend.length;
     const m=modal(`<header><h3>Finalizar rota · romaneio ${r.numero}</h3><button data-fechar>×</button></header><div class="body">${np?`<div class="msg info">${np} parada${np>1?'s ainda não foram marcadas':' ainda não foi marcada'} como entregue. O que fazer com ${np>1?'elas':'ela'}?</div>
       <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="fp" value="entregues" checked> <span><b>Foram entregues</b><br><span style="color:var(--muted);font-size:13px">Marca todas como entregues.</span></span></label>
