@@ -728,27 +728,98 @@ function excluirPedidos(lista,depois){
     q('#exres').innerHTML=`<div class="msg ${er.length?'bad':'ok'}" style="margin-top:10px"><b>${ok.length} excluído(s)${er.length?', '+er.length+' com problema':''}.</b>${er.map(r=>`<div>#${esc(r.numero)}: ${esc(r.erro)}</div>`).join('')}${ok.filter(r=>r.aviso).map(r=>`<div style="font-size:12px">#${esc(r.numero)} (${esc(r.aviso)})</div>`).join('')}</div>`;
     b.hidden=true;if(!er.length){toast(ok.length+' pedido(s) excluído(s)');setTimeout(()=>m.fechar(),900)}};
 }
-/* ---- estoque (Operacional, Administrador e Master) ---- */
+/* ---- estoque por depósito (Tatuí / Jundiaí) · Operacional, Administrador e Master ---- */
+const DEPS=[['tatui','Tatuí'],['jundiai','Jundiaí']];
+const depNome=k=>(DEPS.find(d=>d[0]===k)||['',k])[1];
+const qtdBR=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:3});
+let ESTOQUE_DEP=store.get('dm_estoque_dep')||'todos';
 async function vEstoque(){
-  M().innerHTML=`<div class="ph"><div><h1>Estoque</h1><p>Saldo do Bling. Lance aqui as entradas de mercadoria conforme chegam; saídas e ajustes só no Bling.</p></div>
-   <div class="toolbar">${podeUsar('estoqueEntrada')?'<button class="btn g" id="esnovo">Novo lançamento</button>':''}<button class="btn o sm" id="eslotes">Lançamentos</button><button class="btn o sm" id="eshist">Últimas entradas</button><button class="btn o sm" id="esimp">Imprimir conferência</button><button class="btn sm" id="esref">Atualizar</button></div></div>
-   <div class="toolbar"><input class="inp" id="esb" placeholder="Buscar produto ou código" aria-label="Buscar"></div>
+  const pode=podeUsar('estoqueEntrada');
+  M().innerHTML=`<div class="ph"><div><h1>Estoque</h1><p>Saldos do Bling separados por depósito. Lance entradas, saídas, acertos de contagem e transferências entre Tatuí e Jundiaí.</p></div>
+   <div class="toolbar">${pode?'<button class="btn g" id="esnovo">+ Entrada (compra)</button><button class="btn" data-mov="S">− Saída</button><button class="btn" data-mov="B">Acerto de contagem</button><button class="btn" data-mov="T">Transferência</button>':''}</div></div>
+   <div class="toolbar"><select class="inp" id="esdep" aria-label="Depósito" style="max-width:190px"><option value="todos">Todos os depósitos</option>${DEPS.map(d=>`<option value="${d[0]}">Depósito ${d[1]}</option>`).join('')}</select><input class="inp" id="esb" placeholder="Buscar produto ou código" aria-label="Buscar">
+    <button class="btn o sm" id="esmovs">Movimentos</button><button class="btn o sm" id="eslotes">Compras</button><button class="btn o sm" id="eshist">Últimas entradas</button><button class="btn o sm" id="esimp">Imprimir conferência</button><button class="btn sm" id="esref">Atualizar</button></div>
    <div class="scroll" id="est"><div class="empty"><b>Buscando o estoque no Bling…</b>Pode levar alguns segundos.</div></div>`;
-  let L=[];
-  const render=()=>{const q=norm($('#esb').value);const l=L.filter(x=>!q||norm(x.nome+' '+x.codigo).includes(q));
-    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th><th class="r">Saldo</th>${podeUsar('estoqueEntrada')?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td><td class="r num"><b>${x.saldo==null?'—':String(x.saldo).replace('.',',')}</b></td>${podeUsar('estoqueEntrada')?`<td class="r"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
+  let L=[];$('#esdep').value=ESTOQUE_DEP;
+  const cols=()=>ESTOQUE_DEP==='todos'?DEPS:DEPS.filter(d=>d[0]===ESTOQUE_DEP);
+  const render=()=>{const q=norm($('#esb').value);const l=L.filter(x=>!q||norm(x.nome+' '+x.codigo).includes(q));const c=cols();
+    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th>${c.map(d=>`<th class="r">${d[1]}</th>`).join('')}${ESTOQUE_DEP==='todos'?'<th class="r">Total</th>':''}${pode?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td>${c.map(d=>`<td class="r num"${x[d[0]]<0?' style="color:var(--bad)"':''}><b>${qtdBR(x[d[0]])}</b></td>`).join('')}${ESTOQUE_DEP==='todos'?`<td class="r num">${qtdBR(x.saldo)}</td>`:''}${pode?`<td class="r" style="white-space:nowrap"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button> <button class="btn sm o" data-acao="${esc(x.id)}">Mais…</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
   const carregar=async()=>{try{L=await api('estoqueSaldos',{},true);render()}catch(e){$('#est').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}};
-  $('#esb').oninput=render;$('#esref').onclick=()=>{$('#est').innerHTML='<div class="empty"><b>Atualizando…</b></div>';carregar()};
-  if($('#esnovo'))$('#esnovo').onclick=()=>{if(!L.length){toast('Aguarde os produtos carregarem.');return}abrirLancamentoEstoque(L)};
-  $('#eslotes').onclick=verLancamentosEstoque;
-  $('#est').onclick=e=>{const b=e.target.closest('[data-ent]');if(!b)return;const x=L.find(y=>String(y.id)===b.dataset.ent);if(x)abrirLancamentoEstoque(L,x)};
+  $('#esb').oninput=render;$('#esdep').onchange=()=>{ESTOQUE_DEP=$('#esdep').value;store.set('dm_estoque_dep',ESTOQUE_DEP);render()};
+  $('#esref').onclick=()=>{$('#est').innerHTML='<div class="empty"><b>Atualizando…</b></div>';carregar()};
+  const depAtual=()=>ESTOQUE_DEP==='todos'?'':ESTOQUE_DEP;
+  if($('#esnovo'))$('#esnovo').onclick=()=>{if(!L.length){toast('Aguarde os produtos carregarem.');return}abrirLancamentoEstoque(L,null,depAtual())};
+  document.querySelectorAll('[data-mov]').forEach(b=>b.onclick=()=>{if(!L.length){toast('Aguarde os produtos carregarem.');return}abrirMovimentoEstoque(L,b.dataset.mov,null,depAtual())});
+  $('#eslotes').onclick=verLancamentosEstoque;$('#esmovs').onclick=verMovimentosEstoque;
+  $('#est').onclick=e=>{const b=e.target.closest('[data-ent]'),m=e.target.closest('[data-acao]');
+    if(b){const x=L.find(y=>String(y.id)===b.dataset.ent);if(x)abrirLancamentoEstoque(L,x,depAtual());return}
+    if(m){const x=L.find(y=>String(y.id)===m.dataset.acao);if(!x)return;const md=modal(`<header><h3>${esc(x.nome)}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:10px"><p>${DEPS.map(d=>`${d[1]}: <b>${qtdBR(x[d[0]])}</b>`).join(' · ')} ${esc(x.unidade||'')}</p><button class="btn" data-t="S">− Saída</button><button class="btn" data-t="B">Acerto de contagem</button><button class="btn" data-t="T">Transferência entre depósitos</button></div>`);
+      md.querySelectorAll('[data-t]').forEach(k=>k.onclick=()=>{md.fechar();abrirMovimentoEstoque(L,k.dataset.t,x,depAtual())});}
+  };
   $('#esimp').onclick=()=>{if(!L.length){toast('Aguarde o estoque carregar.');return}
-    imprimir(`<div class="pr-rom"><h1>Conferência de estoque</h1><div>Damião Pães · ${new Date().toLocaleString('pt-BR')} · Conferido por: ${esc(ME.nome)}</div>
-     <table><thead><tr><th>Produto</th><th style="width:24mm">Código</th><th style="width:12mm">Un.</th><th style="width:22mm">Sistema</th><th style="width:24mm">Contado</th><th style="width:24mm">Diferença</th></tr></thead>
-     <tbody>${L.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td><td>${x.saldo==null?'':String(x.saldo).replace('.',',')}</td><td></td><td></td></tr>`).join('')}</tbody></table>
+    const c=cols(),um=c.length===1;
+    imprimir(`<div class="pr-rom"><h1>Conferência de estoque${um?' · Depósito '+c[0][1]:''}</h1><div>Damião Pães · ${new Date().toLocaleString('pt-BR')} · Conferido por: ${esc(ME.nome)}</div>
+     <table><thead><tr><th>Produto</th><th style="width:22mm">Código</th><th style="width:11mm">Un.</th>${c.map(d=>`<th style="width:20mm">Sistema ${um?'':d[1]}</th>`).join('')}${c.map(d=>`<th style="width:20mm">Contado ${um?'':d[1]}</th>`).join('')}</tr></thead>
+     <tbody>${L.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td>${c.map(d=>`<td>${x[d[0]]==null?'':qtdBR(x[d[0]])}</td>`).join('')}${c.map(()=>'<td></td>').join('')}</tr>`).join('')}</tbody></table>
      <p style="margin-top:10mm">Assinatura: ______________________________ &nbsp; Data: ___/___/______</p></div>`,'size:A4;margin:0')};
-  $('#eshist').onclick=async()=>{try{const h=await api('estoqueEntradas',{});modal(`<header><h3>Últimas entradas</h3><button data-fechar>×</button></header><div class="body"><div class="scroll"><table class="t"><thead><tr><th>Data</th><th>Produto</th><th class="r">Qtd.</th><th>Por</th><th>Obs.</th><th>Bling</th></tr></thead><tbody>${h.map(e=>`<tr><td>${dth(e.data)}</td><td>${esc(e.produto)}</td><td class="r num">${String(e.quantidade).replace('.',',')}</td><td>${esc(e.usuario)}</td><td>${esc(e.obs||'')}</td><td>${e.erro?'<span class="pill p-bad">Erro</span>':'<span class="pill p-ok">Lançado</span>'}</td></tr>`).join('')||'<tr><td colspan="6">Nenhuma entrada ainda.</td></tr>'}</tbody></table></div></div>`,{wide:true})}catch(e){falha(e)}};
+  $('#eshist').onclick=async()=>{try{const h=await api('estoqueEntradas',{});modal(`<header><h3>Últimas entradas</h3><button data-fechar>×</button></header><div class="body"><div class="scroll"><table class="t"><thead><tr><th>Data</th><th>Depósito</th><th>Produto</th><th class="r">Qtd.</th><th>Por</th><th>Obs.</th><th>Bling</th></tr></thead><tbody>${h.map(e=>`<tr><td>${dth(e.data)}</td><td>${esc(e.deposito||'')}</td><td>${esc(e.produto)}</td><td class="r num">${qtdBR(e.quantidade)}</td><td>${esc(e.usuario)}</td><td>${esc(e.obs||'')}</td><td>${e.erro?'<span class="pill p-bad">Erro</span>':'<span class="pill p-ok">Lançado</span>'}</td></tr>`).join('')||'<tr><td colspan="7">Nenhuma entrada ainda.</td></tr>'}</tbody></table></div></div>`,{wide:true})}catch(e){falha(e)}};
   carregar();
+}
+const TIPO_MOV={S:['Saída de estoque','Retira a quantidade do depósito (perda, avaria, vencido, uso interno, doação).'],B:['Acerto de contagem','Informe a quantidade contada: o Bling passa a ter exatamente esse saldo no depósito.'],T:['Transferência entre depósitos','Sai de um depósito e entra no outro, com a mesma quantidade.']};
+function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
+  const r={id:crypto.randomUUID(),tipo,deposito:dep||'tatui',destino:'',obs:'',itens:[]};if(tipo==='T')r.destino=r.deposito==='tatui'?'jundiai':'tatui';
+  let busy=false,enviado=false;
+  const label=p=>(p.codigo?p.codigo+' · ':'')+p.nome,[tit,desc]=TIPO_MOV[tipo];
+  const opDep=v=>DEPS.map(d=>`<option value="${d[0]}"${d[0]===v?' selected':''}>${d[1]}</option>`).join('');
+  M().innerHTML=`<div class="ph"><div><h1>${tit}</h1><p>${desc}</p></div><button class="btn o sm" id="emvoltar">Voltar ao estoque</button></div>
+    <div id="emaviso" role="status" aria-live="polite"></div>
+    <div class="card" style="padding:18px"><div class="grid2"><div class="field"><label for="emdep">${tipo==='T'?'Sai do depósito':'Depósito'}</label><select class="inp" id="emdep">${opDep(r.deposito)}</select></div>${tipo==='T'?`<div class="field"><label for="emdest">Entra no depósito</label><select class="inp" id="emdest">${opDep(r.destino)}</select></div>`:''}</div></div>
+    <form class="card" id="emitem" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="emproduto">Produto</label><input id="emproduto" list="emprodutos" placeholder="Busque pelo nome ou código" autocomplete="off" required><datalist id="emprodutos">${produtos.map(p=>`<option value="${esc(label(p))}"></option>`).join('')}</datalist></div>
+      <div id="emsaldo" style="font-size:13px;color:var(--muted)"></div>
+      <div class="field"><label for="emqtd">${tipo==='B'?'Quantidade contada (saldo real)':'Quantidade'}</label><input id="emqtd" inputmode="decimal" placeholder="Ex.: 10" required></div>
+      <div><button class="btn" type="submit">Adicionar à lista</button></div>
+    </form>
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><h3 style="font-size:16px">Produtos</h3><div id="emlista" class="scroll"></div></div>
+    <form class="card" id="emfinal" style="padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div class="field"><label for="emobs">${tipo==='B'?'Observação (opcional)':'Motivo'}</label><input id="emobs" maxlength="300" placeholder="${tipo==='S'?'Ex.: avaria, vencido, uso interno':tipo==='T'?'Ex.: envio para Jundiaí na van':'Ex.: contagem de segunda-feira'}"${tipo==='B'?'':' required'}></div>
+      <div style="text-align:right"><button class="btn g" type="submit" id="emconcluir">Concluir ${tit.toLowerCase()}</button></div>
+    </form>`;
+  const el=s=>$(s),produto=()=>produtos.find(p=>label(p)===el('#emproduto').value);
+  const saldoEm=(p,k)=>p&&p[k]!=null?+p[k]:null;
+  const travar=()=>{document.querySelectorAll('#emitem input,#emitem button,#emobs,#emdep,#emdest,#emlista button').forEach(e=>e.disabled=busy||enviado);el('#emvoltar').disabled=busy;el('#emconcluir').disabled=busy||!r.itens.length;el('#emconcluir').textContent=busy?'Aguarde…':enviado?'Verificar envio':'Concluir '+tit.toLowerCase()};
+  const render=()=>{
+    el('#emlista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Saldo em ${depNome(r.deposito)}</th><th class="r">${tipo==='B'?'Contado':'Quantidade'}</th>${tipo==='B'?'<th class="r">Diferença</th>':''}<th class="r">Fica em ${depNome(r.deposito)}</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>{const p=produtos.find(x=>String(x.id)===i.produtoId),s=saldoEm(p,r.deposito),fica=tipo==='B'?i.quantidade:s==null?null:s-i.quantidade;return `<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${qtdBR(s)}</td><td class="r num">${qtdBR(i.quantidade)}</td>${tipo==='B'?`<td class="r num">${s==null?'—':(i.quantidade-s>0?'+':'')+qtdBR(i.quantidade-s)}</td>`:''}<td class="r num"${fica<0?' style="color:var(--bad)"':''}>${qtdBR(fica)}</td><td class="r"><button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b></div>';travar();
+  };
+  const mostrarSaldo=()=>{const p=produto();el('#emsaldo').textContent=p?DEPS.map(d=>d[1]+': '+qtdBR(p[d[0]])).join(' · ')+' '+(p.unidade||''):''};
+  el('#emproduto').oninput=mostrarSaldo;
+  el('#emdep').onchange=()=>{r.deposito=el('#emdep').value;if(tipo==='T'&&r.destino===r.deposito){r.destino=r.deposito==='tatui'?'jundiai':'tatui';el('#emdest').value=r.destino}render()};
+  if(el('#emdest'))el('#emdest').onchange=()=>{r.destino=el('#emdest').value;if(r.destino===r.deposito){r.deposito=r.destino==='tatui'?'jundiai':'tatui';el('#emdep').value=r.deposito}render()};
+  el('#emitem').onsubmit=e=>{e.preventDefault();if(busy||enviado)return;const p=produto(),q=estoqueValor(el('#emqtd').value);
+    if(!p){toast('Escolha um produto da lista.');return}
+    if(!Number.isFinite(q)||q<0||q>1000000||(tipo!=='B'&&q===0)){toast(tipo==='B'?'Informe a quantidade contada (pode ser zero).':'Informe uma quantidade maior que zero.');return}
+    if(r.itens.some(i=>i.produtoId===String(p.id))){toast('Esse produto já está na lista. Remova para ajustar.');return}
+    if(r.itens.length>=80){toast('Até 80 produtos por vez.');return}
+    r.itens.push({produtoId:String(p.id),produto:p.nome,codigo:p.codigo||'',unidade:p.unidade||'',quantidade:q});el('#emitem').reset();el('#emsaldo').textContent='';render();el('#emproduto').focus()};
+  el('#emlista').onclick=e=>{const b=e.target.closest('[data-remover]');if(!b||busy||enviado)return;r.itens.splice(+b.dataset.remover,1);render()};
+  el('#emvoltar').onclick=()=>{if(!busy)vEstoque()};
+  function resultado(x){
+    if(x.estado==='concluido'){M().innerHTML=`<div class="ph"><div><h1>${tit}: concluído</h1><p>Registrado no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} · ${esc(x.deposito)}${x.destino?' → '+esc(x.destino):''}</div>${x.obs?`<div><b>Motivo:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">${esc(x.usuario)} · ${dth(x.data)}</div><div><button class="btn" id="emest">Voltar ao estoque</button> <button class="btn o" id="emoutro">Lançar outro</button></div></div>`;
+      el('#emest').onclick=vEstoque;el('#emoutro').onclick=()=>abrirMovimentoEstoque(produtos,tipo,null,dep);return}
+    el('#emaviso').innerHTML=`<div class="msg bad"><b>Aguardando conferência</b><p>${x.itens.filter(i=>i.estado==='lancado').length} de ${x.itens.length} produtos confirmados no Bling. Os já enviados não serão repetidos. Confira no Bling os itens abaixo.</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':esc(i.erro||'Conferir no Bling')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  el('#emfinal').onsubmit=async e=>{e.preventDefault();if(busy||!r.itens.length)return;
+    if(el('#emproduto').value.trim()||el('#emqtd').value.trim()){toast('Adicione o produto digitado à lista ou apague o campo antes de concluir.');return}
+    r.obs=el('#emobs').value.trim();if(tipo!=='B'&&!r.obs){toast('Informe o motivo.');return}
+    if(!enviado&&!confirm(`${tit}: ${r.itens.length} produto(s) em ${depNome(r.deposito)}${tipo==='T'?' → '+depNome(r.destino):''}. Confirmar?`))return;
+    enviado=true;busy=true;travar();
+    try{const x=await api('estoqueMovimento',r);busy=false;travar();resultado(x)}
+    catch(err){busy=false;travar();el('#emaviso').innerHTML='<div class="msg info">Não foi possível confirmar a resposta. Clique em Verificar envio: a mesma referência é consultada sem repetir o que já foi lançado.</div>';falha(err)}
+  };
+  render();if(selecionado){el('#emproduto').value=label(selecionado);mostrarSaldo();el('#emqtd').focus()}
+}
+async function verMovimentosEstoque(){
+  try{const l=await api('estoqueMovimentos');modal(`<header><h3>Movimentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.tipoNome)} · ${esc(x.deposito)}${x.destino?' → '+esc(x.destino):''}</b><span class="pill ${x.estado==='concluido'?'p-ok':'p-wait'}">${x.estado==='concluido'?'Concluído':'Conferir'}</span></div><p>${dth(x.data)} · ${esc(x.usuario)}${x.obs?' · '+esc(x.obs):''}</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r num">${qtdBR(i.quantidade)} ${esc(i.unidade||'')}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':esc(i.erro||'Conferir no Bling')}</td></tr>`).join('')}</tbody></table></div></div>`).join('')||'<div class="empty"><b>Nenhum movimento ainda</b>Saídas, acertos e transferências aparecem aqui.</div>'}</div>`,{wide:true})}catch(e){falha(e)}
 }
 
 /* Entrada individual e em lote compartilham revisão, custo e proteção contra repetição. */
@@ -756,12 +827,13 @@ function estoqueValor(v){const s=String(v??'').trim();return s?Number(s.includes
 function estoqueRascunhoChave(){return 'dm_estoque_rascunho_'+ME.id}
 function estoqueLerRascunho(){try{return JSON.parse(store.get(estoqueRascunhoChave())||'null')}catch(e){return null}}
 function estoqueNovoRascunho(){return {id:crypto.randomUUID(),itens:[],fornecedor:'',obs:'',enviado:false}}
-function abrirLancamentoEstoque(produtos,selecionado){
-  let r=estoqueLerRascunho()||estoqueNovoRascunho(),editando=-1,busy=false;
+function abrirLancamentoEstoque(produtos,selecionado,dep){
+  let r=estoqueLerRascunho()||estoqueNovoRascunho(),editando=-1,busy=false;if(!r.deposito||(!r.enviado&&!r.itens.length&&dep))r.deposito=dep||r.deposito||'tatui';
   const salvar=()=>store.set(estoqueRascunhoChave(),JSON.stringify(r));
   const label=p=>(p.codigo?p.codigo+' · ':'')+p.nome;
   M().innerHTML=`<div class="ph"><div><h1>Novo lançamento</h1><p>Adicione os produtos recebidos e confira a compra antes de concluir.</p></div><button class="btn o sm" id="elvoltar">Voltar ao estoque</button></div>
     <div id="elaviso" role="status" aria-live="polite"></div>
+    <div class="card" style="padding:18px"><div class="field"><label for="eldep">Entrada no depósito</label><select class="inp" id="eldep">${DEPS.map(d=>`<option value="${d[0]}"${d[0]===r.deposito?' selected':''}>${d[1]}</option>`).join('')}</select></div></div>
     <form class="card" id="elitem" style="padding:18px;display:flex;flex-direction:column;gap:14px">
       <h3 style="font-size:16px">Adicionar produto</h3>
       <div class="field"><label for="elproduto">Produto</label><input id="elproduto" list="elprodutos" placeholder="Busque pelo nome ou código" autocomplete="off" required><datalist id="elprodutos">${produtos.map(p=>`<option value="${esc(label(p))}"></option>`).join('')}</datalist></div>
@@ -777,13 +849,14 @@ function abrirLancamentoEstoque(produtos,selecionado){
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span id="elrascunho" style="font-size:13px;color:var(--muted)">Rascunho salvo neste navegador.</span><button class="btn g" type="submit" id="elconcluir">Concluir lançamento de estoque</button></div>
     </form>`;
   const el=s=>$(s),produto=()=>produtos.find(p=>label(p)===el('#elproduto').value);
-  const travar=()=>{$('#elitem input, #elitem button, #elfornecedor, #elobs, #ellista button').forEach(e=>e.disabled=r.enviado||busy);el('#elvoltar').disabled=busy;el('#elconcluir').disabled=busy||!r.itens.length;el('#elconcluir').textContent=busy?'Aguarde…':r.enviado?'Verificar lançamento':'Concluir lançamento de estoque';};
+  const travar=()=>{$$('#elitem input, #elitem button, #elfornecedor, #elobs, #eldep, #ellista button').forEach(e=>e.disabled=r.enviado||busy);el('#elvoltar').disabled=busy;el('#elconcluir').disabled=busy||!r.itens.length;el('#elconcluir').textContent=busy?'Aguarde…':r.enviado?'Verificar lançamento':'Concluir lançamento de estoque';};
   const render=()=>{
     el('#ellista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Preço de compra</th><th class="r">Quantidade</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>`<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${R$(i.precoCompra)}</td><td class="r num">${i.quantidade.toLocaleString('pt-BR')}</td><td class="r num">${R$(Math.round(i.precoCompra*i.quantidade*100)/100)}</td><td class="r"><button type="button" class="btn o sm" data-editar="${n}">Editar</button> <button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b>Escolha o produto, informe o preço e a quantidade e clique em Adicionar à lista.</div>';
     el('#eltotal').innerHTML=`<span>Total · ${r.itens.length} produto${r.itens.length===1?'':'s'}</span><span class="num">${R$(r.itens.reduce((s,i)=>s+Math.round(i.precoCompra*i.quantidade*100),0)/100)}</span>`;travar();
   };
   const limpar=()=>{editando=-1;el('#elitem').reset();el('#elsaldo').textContent='';el('#eladicionar').textContent='Adicionar à lista';el('#elcancelaredicao').hidden=true;};
-  el('#elproduto').oninput=()=>{const p=produto();el('#elsaldo').textContent=p?'Saldo atual: '+(p.saldo==null?'—':Number(p.saldo).toLocaleString('pt-BR'))+' '+(p.unidade||''):'';};
+  el('#elproduto').oninput=()=>{const p=produto();el('#elsaldo').textContent=p?'Saldo em '+depNome(r.deposito)+': '+qtdBR(p[r.deposito])+' '+(p.unidade||'')+' · total '+qtdBR(p.saldo):'';};
+  el('#eldep').onchange=()=>{r.deposito=el('#eldep').value;salvar();el('#elproduto').oninput();};
   el('#elitem').onsubmit=e=>{
     e.preventDefault();if(busy||r.enviado)return;
     const p=produto(),q=estoqueValor(el('#elqtd').value),preco=estoqueValor(el('#elpreco').value);
@@ -809,7 +882,7 @@ function abrirLancamentoEstoque(produtos,selecionado){
   function resultado(x){
     if(x.estado==='concluido'){
       store.del(estoqueRascunhoChave());
-      M().innerHTML=`<div class="ph"><div><h1>Lançamento concluído</h1><p>As entradas foram registradas no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} lançado${x.itens.length===1?'':'s'} com sucesso.</div><div><b>Fornecedor:</b> ${esc(x.fornecedor)}</div><div><b>Total da compra:</b> ${R$(x.total)}</div>${x.obs?`<div><b>Observações:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">Responsável: ${esc(x.usuario)} · ${dth(x.data)}<br>Lançamento ${esc(x.id)}</div><div><button class="btn" id="elestoque">Voltar ao estoque</button> <button class="btn o" id="eloutro">Novo lançamento</button></div></div>`;
+      M().innerHTML=`<div class="ph"><div><h1>Lançamento concluído</h1><p>As entradas foram registradas no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} lançado${x.itens.length===1?'':'s'} com sucesso.</div><div><b>Depósito:</b> ${esc(x.deposito||'')}</div><div><b>Fornecedor:</b> ${esc(x.fornecedor)}</div><div><b>Total da compra:</b> ${R$(x.total)}</div>${x.obs?`<div><b>Observações:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">Responsável: ${esc(x.usuario)} · ${dth(x.data)}<br>Lançamento ${esc(x.id)}</div><div><button class="btn" id="elestoque">Voltar ao estoque</button> <button class="btn o" id="eloutro">Novo lançamento</button></div></div>`;
       el('#elestoque').onclick=vEstoque;el('#eloutro').onclick=()=>abrirLancamentoEstoque(produtos);return;
     }
     const lancados=x.itens.filter(i=>i.estado==='lancado').length;
@@ -827,7 +900,7 @@ function abrirLancamentoEstoque(produtos,selecionado){
   if(r.enviado){el('#elaviso').innerHTML='<div class="msg info">Este lançamento já foi enviado. Verifique o resultado antes de iniciar outro.</div>';}
 }
 async function verLancamentosEstoque(){
-  try{const l=await api('estoqueLancamentos');modal(`<header><h3>Lançamentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.fornecedor)}</b><span class="pill ${x.estado==='concluido'?'p-ok':'p-wait'}">${x.estado==='concluido'?'Concluído':'Conferir'}</span></div><p>${dth(x.data)} · ${esc(x.usuario)} · ${R$(x.total)}</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Quantidade</th><th class="r">Compra unitária</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="r">${R$(i.precoCompra)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':'Conferir no Bling'}</td></tr>`).join('')}</tbody></table></div>${x.obs?`<p>${esc(x.obs)}</p>`:''}<div style="font-size:11px;color:var(--muted)">${esc(x.id)}</div></div>`).join('')||'<div class="empty"><b>Nenhum lançamento ainda</b></div>'}</div>`,{wide:true});}catch(e){falha(e)}
+  try{const l=await api('estoqueLancamentos');modal(`<header><h3>Lançamentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.fornecedor)}</b><span class="pill ${x.estado==='concluido'?'p-ok':'p-wait'}">${x.estado==='concluido'?'Concluído':'Conferir'}</span></div><p>${dth(x.data)} · ${esc(x.deposito||'Tatuí')} · ${esc(x.usuario)} · ${R$(x.total)}</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Quantidade</th><th class="r">Compra unitária</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="r">${R$(i.precoCompra)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':'Conferir no Bling'}</td></tr>`).join('')}</tbody></table></div>${x.obs?`<p>${esc(x.obs)}</p>`:''}<div style="font-size:11px;color:var(--muted)">${esc(x.id)}</div></div>`).join('')||'<div class="empty"><b>Nenhum lançamento ainda</b></div>'}</div>`,{wide:true});}catch(e){falha(e)}
 }
 
 /* ===================== PAINEL ===================== */
