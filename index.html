@@ -732,16 +732,21 @@ function excluirPedidos(lista,depois){
 const DEPS=[['tatui','Tatuí'],['jundiai','Jundiaí']];
 const depNome=k=>(DEPS.find(d=>d[0]===k)||['',k])[1];
 const qtdBR=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:3});
-let ESTOQUE_DEP=store.get('dm_estoque_dep')||'todos';
+let ESTOQUE_DEP=store.get('dm_estoque_dep')||'todos',DEPS_OK=DEPS;
 async function vEstoque(){
   const pode=podeUsar('estoqueEntrada');
-  M().innerHTML=`<div class="ph"><div><h1>Estoque</h1><p>Saldos do Bling separados por depósito. Lance entradas, saídas, acertos de contagem e transferências entre Tatuí e Jundiaí.</p></div>
-   <div class="toolbar">${pode?'<button class="btn g" id="esnovo">+ Entrada (compra)</button><button class="btn" data-mov="S">− Saída</button><button class="btn" data-mov="B">Acerto de contagem</button><button class="btn" data-mov="T">Transferência</button>':''}</div></div>
-   <div class="toolbar"><select class="inp" id="esdep" aria-label="Depósito" style="max-width:190px"><option value="todos">Todos os depósitos</option>${DEPS.map(d=>`<option value="${d[0]}">Depósito ${d[1]}</option>`).join('')}</select><input class="inp" id="esb" placeholder="Buscar produto ou código" aria-label="Buscar">
+  M().innerHTML='<div class="empty"><b>Carregando estoque…</b></div>';
+  try{DEPS_OK=(await api('estoqueDepositos',{},true)).map(d=>[d.chave,d.nome])}catch(e){M().innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+  if(!DEPS_OK.length){M().innerHTML='<div class="msg bad">Seu usuário não tem acesso a nenhum depósito.</div>';return}
+  if(DEPS_OK.length===1||(ESTOQUE_DEP!=='todos'&&!DEPS_OK.some(d=>d[0]===ESTOQUE_DEP)))ESTOQUE_DEP=DEPS_OK.length===1?DEPS_OK[0][0]:'todos';
+  const varios=DEPS_OK.length>1;
+  M().innerHTML=`<div class="ph"><div><h1>Estoque</h1><p>${varios?'Saldos do Bling separados por depósito. Lance entradas, saídas, acertos de contagem e transferências entre Tatuí e Jundiaí.':'Estoque do depósito '+esc(DEPS_OK[0][1])+' no Bling. Lance entradas, saídas e acertos de contagem.'}</p></div>
+   <div class="toolbar">${pode?'<button class="btn g" id="esnovo">+ Entrada (compra)</button><button class="btn" data-mov="S">− Saída</button><button class="btn" data-mov="B">Acerto de contagem</button>'+(varios?'<button class="btn" data-mov="T">Transferência</button>':''):''}</div></div>
+   <div class="toolbar"><select class="inp" id="esdep" aria-label="Depósito" style="max-width:190px"${varios?'':' hidden'}>${varios?'<option value="todos">Todos os depósitos</option>':''}${DEPS_OK.map(d=>`<option value="${d[0]}">Depósito ${d[1]}</option>`).join('')}</select><input class="inp" id="esb" placeholder="Buscar produto ou código" aria-label="Buscar">
     <button class="btn o sm" id="esmovs">Movimentos</button><button class="btn o sm" id="eslotes">Compras</button><button class="btn o sm" id="eshist">Últimas entradas</button><button class="btn o sm" id="esimp">Imprimir conferência</button><button class="btn sm" id="esref">Atualizar</button></div>
    <div class="scroll" id="est"><div class="empty"><b>Buscando o estoque no Bling…</b>Pode levar alguns segundos.</div></div>`;
   let L=[];$('#esdep').value=ESTOQUE_DEP;
-  const cols=()=>ESTOQUE_DEP==='todos'?DEPS:DEPS.filter(d=>d[0]===ESTOQUE_DEP);
+  const cols=()=>ESTOQUE_DEP==='todos'?DEPS_OK:DEPS_OK.filter(d=>d[0]===ESTOQUE_DEP);
   const render=()=>{const q=norm($('#esb').value);const l=L.filter(x=>!q||norm(x.nome+' '+x.codigo).includes(q));const c=cols();
     $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th>${c.map(d=>`<th class="r">${d[1]}</th>`).join('')}${ESTOQUE_DEP==='todos'?'<th class="r">Total</th>':''}${pode?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td>${c.map(d=>`<td class="r num"${x[d[0]]<0?' style="color:var(--bad)"':''}><b>${qtdBR(x[d[0]])}</b></td>`).join('')}${ESTOQUE_DEP==='todos'?`<td class="r num">${qtdBR(x.saldo)}</td>`:''}${pode?`<td class="r" style="white-space:nowrap"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button> <button class="btn sm o" data-acao="${esc(x.id)}">Mais…</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
   const carregar=async()=>{try{L=await api('estoqueSaldos',{},true);render()}catch(e){$('#est').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}};
@@ -753,7 +758,7 @@ async function vEstoque(){
   $('#eslotes').onclick=verLancamentosEstoque;$('#esmovs').onclick=verMovimentosEstoque;
   $('#est').onclick=e=>{const b=e.target.closest('[data-ent]'),m=e.target.closest('[data-acao]');
     if(b){const x=L.find(y=>String(y.id)===b.dataset.ent);if(x)abrirLancamentoEstoque(L,x,depAtual());return}
-    if(m){const x=L.find(y=>String(y.id)===m.dataset.acao);if(!x)return;const md=modal(`<header><h3>${esc(x.nome)}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:10px"><p>${DEPS.map(d=>`${d[1]}: <b>${qtdBR(x[d[0]])}</b>`).join(' · ')} ${esc(x.unidade||'')}</p><button class="btn" data-t="S">− Saída</button><button class="btn" data-t="B">Acerto de contagem</button><button class="btn" data-t="T">Transferência entre depósitos</button></div>`);
+    if(m){const x=L.find(y=>String(y.id)===m.dataset.acao);if(!x)return;const md=modal(`<header><h3>${esc(x.nome)}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:10px"><p>${DEPS_OK.map(d=>`${d[1]}: <b>${qtdBR(x[d[0]])}</b>`).join(' · ')} ${esc(x.unidade||'')}</p><button class="btn" data-t="S">− Saída</button><button class="btn" data-t="B">Acerto de contagem</button>${varios?'<button class="btn" data-t="T">Transferência entre depósitos</button>':''}</div>`);
       md.querySelectorAll('[data-t]').forEach(k=>k.onclick=()=>{md.fechar();abrirMovimentoEstoque(L,k.dataset.t,x,depAtual())});}
   };
   $('#esimp').onclick=()=>{if(!L.length){toast('Aguarde o estoque carregar.');return}
@@ -767,10 +772,10 @@ async function vEstoque(){
 }
 const TIPO_MOV={S:['Saída de estoque','Retira a quantidade do depósito (perda, avaria, vencido, uso interno, doação).'],B:['Acerto de contagem','Informe a quantidade contada: o Bling passa a ter exatamente esse saldo no depósito.'],T:['Transferência entre depósitos','Sai de um depósito e entra no outro, com a mesma quantidade.']};
 function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
-  const r={id:crypto.randomUUID(),tipo,deposito:dep||'tatui',destino:'',obs:'',itens:[]};if(tipo==='T')r.destino=r.deposito==='tatui'?'jundiai':'tatui';
+  const r={id:crypto.randomUUID(),tipo,deposito:dep||DEPS_OK[0][0],destino:'',obs:'',itens:[]};if(tipo==='T')r.destino=r.deposito==='tatui'?'jundiai':'tatui';
   let busy=false,enviado=false;
   const label=p=>(p.codigo?p.codigo+' · ':'')+p.nome,[tit,desc]=TIPO_MOV[tipo];
-  const opDep=v=>DEPS.map(d=>`<option value="${d[0]}"${d[0]===v?' selected':''}>${d[1]}</option>`).join('');
+  const opDep=v=>DEPS_OK.map(d=>`<option value="${d[0]}"${d[0]===v?' selected':''}>${d[1]}</option>`).join('');
   M().innerHTML=`<div class="ph"><div><h1>${tit}</h1><p>${desc}</p></div><button class="btn o sm" id="emvoltar">Voltar ao estoque</button></div>
     <div id="emaviso" role="status" aria-live="polite"></div>
     <div class="card" style="padding:18px"><div class="grid2"><div class="field"><label for="emdep">${tipo==='T'?'Sai do depósito':'Depósito'}</label><select class="inp" id="emdep">${opDep(r.deposito)}</select></div>${tipo==='T'?`<div class="field"><label for="emdest">Entra no depósito</label><select class="inp" id="emdest">${opDep(r.destino)}</select></div>`:''}</div></div>
@@ -791,7 +796,7 @@ function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
   const render=()=>{
     el('#emlista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Saldo em ${depNome(r.deposito)}</th><th class="r">${tipo==='B'?'Contado':'Quantidade'}</th>${tipo==='B'?'<th class="r">Diferença</th>':''}<th class="r">Fica em ${depNome(r.deposito)}</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>{const p=produtos.find(x=>String(x.id)===i.produtoId),s=saldoEm(p,r.deposito),fica=tipo==='B'?i.quantidade:s==null?null:s-i.quantidade;return `<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${qtdBR(s)}</td><td class="r num">${qtdBR(i.quantidade)}</td>${tipo==='B'?`<td class="r num">${s==null?'—':(i.quantidade-s>0?'+':'')+qtdBR(i.quantidade-s)}</td>`:''}<td class="r num"${fica<0?' style="color:var(--bad)"':''}>${qtdBR(fica)}</td><td class="r"><button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b></div>';travar();
   };
-  const mostrarSaldo=()=>{const p=produto();el('#emsaldo').textContent=p?DEPS.map(d=>d[1]+': '+qtdBR(p[d[0]])).join(' · ')+' '+(p.unidade||''):''};
+  const mostrarSaldo=()=>{const p=produto();el('#emsaldo').textContent=p?DEPS_OK.map(d=>d[1]+': '+qtdBR(p[d[0]])).join(' · ')+' '+(p.unidade||''):''};
   el('#emproduto').oninput=mostrarSaldo;
   el('#emdep').onchange=()=>{r.deposito=el('#emdep').value;if(tipo==='T'&&r.destino===r.deposito){r.destino=r.deposito==='tatui'?'jundiai':'tatui';el('#emdest').value=r.destino}render()};
   if(el('#emdest'))el('#emdest').onchange=()=>{r.destino=el('#emdest').value;if(r.destino===r.deposito){r.deposito=r.destino==='tatui'?'jundiai':'tatui';el('#emdep').value=r.deposito}render()};
@@ -828,12 +833,12 @@ function estoqueRascunhoChave(){return 'dm_estoque_rascunho_'+ME.id}
 function estoqueLerRascunho(){try{return JSON.parse(store.get(estoqueRascunhoChave())||'null')}catch(e){return null}}
 function estoqueNovoRascunho(){return {id:crypto.randomUUID(),itens:[],fornecedor:'',obs:'',enviado:false}}
 function abrirLancamentoEstoque(produtos,selecionado,dep){
-  let r=estoqueLerRascunho()||estoqueNovoRascunho(),editando=-1,busy=false;if(!r.deposito||(!r.enviado&&!r.itens.length&&dep))r.deposito=dep||r.deposito||'tatui';
+  let r=estoqueLerRascunho()||estoqueNovoRascunho(),editando=-1,busy=false;if(!r.deposito||(!r.enviado&&!r.itens.length&&dep))r.deposito=dep||r.deposito||DEPS_OK[0][0];if(!DEPS_OK.some(d=>d[0]===r.deposito)&&!r.enviado)r.deposito=DEPS_OK[0][0];
   const salvar=()=>store.set(estoqueRascunhoChave(),JSON.stringify(r));
   const label=p=>(p.codigo?p.codigo+' · ':'')+p.nome;
   M().innerHTML=`<div class="ph"><div><h1>Novo lançamento</h1><p>Adicione os produtos recebidos e confira a compra antes de concluir.</p></div><button class="btn o sm" id="elvoltar">Voltar ao estoque</button></div>
     <div id="elaviso" role="status" aria-live="polite"></div>
-    <div class="card" style="padding:18px"><div class="field"><label for="eldep">Entrada no depósito</label><select class="inp" id="eldep">${DEPS.map(d=>`<option value="${d[0]}"${d[0]===r.deposito?' selected':''}>${d[1]}</option>`).join('')}</select></div></div>
+    <div class="card" style="padding:18px"><div class="field"><label for="eldep">Entrada no depósito</label><select class="inp" id="eldep">${DEPS_OK.map(d=>`<option value="${d[0]}"${d[0]===r.deposito?' selected':''}>${d[1]}</option>`).join('')}</select></div></div>
     <form class="card" id="elitem" style="padding:18px;display:flex;flex-direction:column;gap:14px">
       <h3 style="font-size:16px">Adicionar produto</h3>
       <div class="field"><label for="elproduto">Produto</label><input id="elproduto" list="elprodutos" placeholder="Busque pelo nome ou código" autocomplete="off" required><datalist id="elprodutos">${produtos.map(p=>`<option value="${esc(label(p))}"></option>`).join('')}</datalist></div>
@@ -912,7 +917,7 @@ let VIEW='dashboard';
 function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
   const MOT=ME.papel==='motorista',OPR=OPER();
-  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota]]:[])
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
     .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
