@@ -325,7 +325,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbx0BzhNgKhnkTRuVgU0dRokGe
 let TOKEN=store.get('dm_tok')||'',ME=null,LOJA={};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
 let carregando=0;function busy(on){carregando+=on?1:-1;$('#loading').hidden=carregando<=0}
-function api(acao,dados,quieto){
+function apiRede(acao,dados,quieto){
   if(!quieto)busy(true);
   return new Promise((ok,ko)=>{
     const fim=()=>{if(!quieto)busy(false)};
@@ -345,6 +345,45 @@ function api(acao,dados,quieto){
     google.script.run.withSuccessHandler(r=>{fim();r=JSON.parse(r);if(r.ok)ok(r.r);else{if(/sessão expirou/i.test(r.erro)){sair(true)}ko(new Error(r.erro))}})
       .withFailureHandler(e=>{fim();ko(new Error('Sem conexão com o servidor. Tente de novo.'))}).api(acao,dados||{},TOKEN);
   });
+}
+/* 08/12/2026: respostas de consulta ficam guardadas na memória do App.
+   Ao voltar para uma tela, mostra na hora o que já tinha e confere com o servidor em segundo plano;
+   se mudou, redesenha a tela sozinho (sem atrapalhar quem está digitando ou com janela aberta).
+   Qualquer gravação limpa tudo, para nunca mostrar dado velho depois de salvar. */
+const LEITURA_CACHE=/^(listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
+const CACHE_API={},PEND_API={};let NAV=0,RERENDER_T=0;
+const copia=x=>x==null?x:JSON.parse(JSON.stringify(x));
+function limparCacheApi(){for(const k in CACHE_API)delete CACHE_API[k]}
+function podeRedesenhar(){
+  if($('#modais')&&$('#modais').children.length)return false;
+  const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+  if(['novo','rotas','rotasEditar','caixa'].includes(VIEW))return false;
+  if([...document.querySelectorAll('#main input')].some(i=>(i.type==='search'||/buscar/i.test(i.placeholder||''))&&i.value.trim()))return false;
+  return true;
+}
+function agendarRedesenho(nav){clearTimeout(RERENDER_T);RERENDER_T=setTimeout(()=>{if(nav===NAV&&ME&&podeRedesenhar()){const y=window.scrollY;abrirView();setTimeout(()=>window.scrollTo(0,y),300)}},150)}
+function buscarECachear(key,acao,dados){
+  if(PEND_API[key])return PEND_API[key];
+  const p=apiRede(acao,dados,true).then(r=>{CACHE_API[key]={t:Date.now(),s:JSON.stringify(r)};return r}).finally(()=>{delete PEND_API[key]});
+  PEND_API[key]=p;return p;
+}
+function api(acao,dados,quieto){
+  if(!LEITURA_CACHE.test(acao)||!TOKEN){
+    return apiRede(acao,dados,quieto).then(r=>{if(!LEITURA_CACHE.test(acao)&&!/^(inicio|posicaoMotorista|posicoesMotoristas|abrirRomaneio|pdvVersao|pdvEstado)$/.test(acao))limparCacheApi();return r});
+  }
+  const key=TOKEN.slice(0,12)+'|'+acao+'|'+JSON.stringify(dados||{}),e=CACHE_API[key],nav=NAV;
+  if(e&&Date.now()-e.t<10*60*1000){
+    if(Date.now()-e.t>3000)buscarECachear(key,acao,dados).then(r=>{if(JSON.stringify(r)!==e.s)agendarRedesenho(nav)}).catch(()=>{});
+    return Promise.resolve(JSON.parse(e.s));
+  }
+  const mostra=!quieto;if(mostra)busy(true);
+  const p=buscarECachear(key,acao,dados);
+  return p.then(r=>{if(mostra)busy(false);return copia(r)},er=>{if(mostra)busy(false);throw er});
+}
+function preCarregar(){
+  if(!ME||ME.papel==='cliente'||ME.papel==='caixa'||ME.papel==='motorista')return;
+  const l=[['produtosPainel',{},'produtos'],['listarClientes',{},'clientes'],['listarPedidos',{},'pedidos'],['formasPagamento',{},''],['listarTabelas',{},'']];
+  l.forEach(([a,d,perm],i)=>setTimeout(()=>{if(ME&&(!perm||podeUsar(perm)))api(a,d,true).catch(()=>{})},800+i*400));
 }
 const falha=e=>toast(e.message||String(e));
 const ICON={
@@ -380,7 +419,7 @@ function modal(html,{wide,onClose}={}){
   const f=m.querySelector('input,select,textarea,button:not([data-fechar])');if(f)setTimeout(()=>f.focus(),30);
   m.fechar=fechar;return m;
 }
-function sair(silencioso){api('sair',{},true).catch(()=>{});TOKEN='';ME=null;store.del('dm_tok');if(!silencioso)toast('Você saiu.');iniciarLoja()}
+function sair(silencioso){limparCacheApi();api('sair',{},true).catch(()=>{});TOKEN='';ME=null;store.del('dm_tok');if(!silencioso)toast('Você saiu.');iniciarLoja()}
 
 /* ===================== início ===================== */
 async function boot(){
@@ -748,7 +787,7 @@ async function vEstoque(){
   let L=[];$('#esdep').value=ESTOQUE_DEP;
   const cols=()=>ESTOQUE_DEP==='todos'?DEPS_OK:DEPS_OK.filter(d=>d[0]===ESTOQUE_DEP);
   const render=()=>{const q=norm($('#esb').value);const l=L.filter(x=>!q||norm(x.nome+' '+x.codigo).includes(q));const c=cols();
-    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th>${c.map(d=>`<th class="r">${d[1]}</th>`).join('')}${ESTOQUE_DEP==='todos'?'<th class="r">Total</th>':''}${pode?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td>${c.map(d=>`<td class="r num"${x[d[0]]<0?' style="color:var(--bad)"':''}><b>${qtdBR(x[d[0]])}</b></td>`).join('')}${ESTOQUE_DEP==='todos'?`<td class="r num">${qtdBR(x.saldo)}</td>`:''}${pode?`<td class="r" style="white-space:nowrap"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button> <button class="btn sm o" data-acao="${esc(x.id)}">Mais…</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
+    $('#est').innerHTML=l.length?`<table class="t"><thead><tr><th>Produto</th><th>Código</th><th>Un.</th>${c.map(d=>`<th class="r">${d[1]}</th>`).join('')}${ESTOQUE_DEP==='todos'?'<th class="r">Total</th>':''}${pode?'<th></th>':''}</tr></thead><tbody>${l.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${esc(x.codigo||'')}</td><td>${esc(x.unidade||'')}</td>${c.map(d=>`<td class="r num"${x[d[0]]<0?' style="color:var(--red)"':''}><b>${qtdBR(x[d[0]])}</b></td>`).join('')}${ESTOQUE_DEP==='todos'?`<td class="r num">${qtdBR(x.saldo)}</td>`:''}${pode?`<td class="r" style="white-space:nowrap"><button class="btn sm g" data-ent="${esc(x.id)}">+ Entrada</button> <button class="btn sm o" data-acao="${esc(x.id)}">Mais…</button></td>`:''}</tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto encontrado</b></div>'};
   const carregar=async()=>{try{L=await api('estoqueSaldos',{},true);render()}catch(e){$('#est').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}};
   $('#esb').oninput=render;$('#esdep').onchange=()=>{ESTOQUE_DEP=$('#esdep').value;store.set('dm_estoque_dep',ESTOQUE_DEP);render()};
   $('#esref').onclick=()=>{$('#est').innerHTML='<div class="empty"><b>Atualizando…</b></div>';carregar()};
@@ -794,7 +833,7 @@ function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
   const saldoEm=(p,k)=>p&&p[k]!=null?+p[k]:null;
   const travar=()=>{document.querySelectorAll('#emitem input,#emitem button,#emobs,#emdep,#emdest,#emlista button').forEach(e=>e.disabled=busy||enviado);el('#emvoltar').disabled=busy;el('#emconcluir').disabled=busy||!r.itens.length;el('#emconcluir').textContent=busy?'Aguarde…':enviado?'Verificar envio':'Concluir '+tit.toLowerCase()};
   const render=()=>{
-    el('#emlista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Saldo em ${depNome(r.deposito)}</th><th class="r">${tipo==='B'?'Contado':'Quantidade'}</th>${tipo==='B'?'<th class="r">Diferença</th>':''}<th class="r">Fica em ${depNome(r.deposito)}</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>{const p=produtos.find(x=>String(x.id)===i.produtoId),s=saldoEm(p,r.deposito),fica=tipo==='B'?i.quantidade:s==null?null:s-i.quantidade;return `<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${qtdBR(s)}</td><td class="r num">${qtdBR(i.quantidade)}</td>${tipo==='B'?`<td class="r num">${s==null?'—':(i.quantidade-s>0?'+':'')+qtdBR(i.quantidade-s)}</td>`:''}<td class="r num"${fica<0?' style="color:var(--bad)"':''}>${qtdBR(fica)}</td><td class="r"><button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b></div>';travar();
+    el('#emlista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Saldo em ${depNome(r.deposito)}</th><th class="r">${tipo==='B'?'Contado':'Quantidade'}</th>${tipo==='B'?'<th class="r">Diferença</th>':''}<th class="r">Fica em ${depNome(r.deposito)}</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>{const p=produtos.find(x=>String(x.id)===i.produtoId),s=saldoEm(p,r.deposito),fica=tipo==='B'?i.quantidade:s==null?null:s-i.quantidade;return `<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${qtdBR(s)}</td><td class="r num">${qtdBR(i.quantidade)}</td>${tipo==='B'?`<td class="r num">${s==null?'—':(i.quantidade-s>0?'+':'')+qtdBR(i.quantidade-s)}</td>`:''}<td class="r num"${fica<0?' style="color:var(--red)"':''}>${qtdBR(fica)}</td><td class="r"><button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b></div>';travar();
   };
   const mostrarSaldo=()=>{const p=produto();el('#emsaldo').textContent=p?DEPS_OK.map(d=>d[1]+': '+qtdBR(p[d[0]])).join(' · ')+' '+(p.unidade||''):''};
   el('#emproduto').oninput=mostrarSaldo;
@@ -916,6 +955,7 @@ const podeUsar=chave=>!Array.isArray(ME?.permissoesApp)||ME.permissoesApp.includ
 let VIEW='dashboard';
 function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
+  setTimeout(preCarregar,0);
   const MOT=ME.papel==='motorista',OPR=OPER();
   const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
     .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
@@ -938,7 +978,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1914,7 +1954,7 @@ async function vProdutos(){
 async function vTabelas(){
   M().innerHTML=`<div class="ph"><div><h1>Tabelas de preço</h1><p>Produtos sem preço na tabela usam o preço do Bling.</p></div><button class="btn sm" id="tn">Nova tabela</button></div><div class="scroll" id="tt"><div class="empty"><b>Carregando…</b></div></div>`;
   let l=[];try{l=await api('listarTabelas',{},true)}catch(e){falha(e)}
-  $('#tt').innerHTML=`<table class="t"><thead><tr><th>Tabela</th><th class="r">Preços próprios</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td><b>${esc(t.nome)}</b></td><td class="r num">${t.id==='padrao'?'—':t.itens}</td><td class="r" style="white-space:nowrap">${t.id==='padrao'?'<span style="color:var(--muted);font-size:13px">Preço do Bling</span>':`<button class="btn o sm" data-ed="${t.id}">Editar preços</button>`}${GESTAO()?` <button class="btn o sm" data-ren="${t.id}">Editar nome</button>${t.id==='padrao'?'':` <button class="btn o sm" data-del="${t.id}" style="color:var(--bad)">Excluir</button>`}`:''}</td></tr>`).join('')}</tbody></table>`;
+  $('#tt').innerHTML=`<table class="t"><thead><tr><th>Tabela</th><th class="r">Preços próprios</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td><b>${esc(t.nome)}</b></td><td class="r num">${t.id==='padrao'?'—':t.itens}</td><td class="r" style="white-space:nowrap">${t.id==='padrao'?'<span style="color:var(--muted);font-size:13px">Preço do Bling</span>':`<button class="btn o sm" data-ed="${t.id}">Editar preços</button>`}${GESTAO()?` <button class="btn o sm" data-ren="${t.id}">Editar nome</button>${t.id==='padrao'?'':` <button class="btn o sm" data-del="${t.id}" style="color:var(--red)">Excluir</button>`}`:''}</td></tr>`).join('')}</tbody></table>`;
   $('#tn').onclick=async()=>{const m=modal(`<header><h3>Nova tabela</h3><button data-fechar>×</button></header><div class="body"><div class="field"><label for="tnn">Nome</label><input id="tnn" placeholder="Ex.: Jundiaí"></div></div><footer><button class="btn" id="tns">Criar</button></footer>`);
     m.querySelector('#tns').onclick=async()=>{try{const id=await api('salvarTabela',{nome:m.querySelector('#tnn').value});m.fechar();editarTabela(id,m.querySelector('#tnn').value)}catch(x){falha(x)}}};
   $('#tt').onclick=e=>{const b=e.target.closest('[data-ed]');if(b){editarTabela(b.dataset.ed,l.find(t=>t.id===b.dataset.ed).nome);return}
@@ -1926,7 +1966,7 @@ async function vTabelas(){
         <div class="msg bad">Os ${t.itens} preço(s) próprios desta tabela serão apagados. Isso não pode ser desfeito.</div>
         ${t.clientes?`<p><b>${t.clientes} cliente(s)</b> usam esta tabela. Para qual tabela eles vão?</p>`:'<p>Nenhum cliente usa esta tabela.</p>'}
         <div class="field"${t.clientes?'':' hidden'}><label for="tdm">Mover clientes para</label><select class="inp" id="tdm">${outras.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}${x.id==='padrao'?' (preço do Bling)':''}</option>`).join('')}</select></div></div>
-        <footer><button class="btn o" data-fechar>Cancelar</button><button class="btn" id="tds" style="background:var(--bad);border-color:var(--bad)">Excluir tabela</button></footer>`);
+        <footer><button class="btn o" data-fechar>Cancelar</button><button class="btn" id="tds" style="background:var(--red);border-color:var(--red)">Excluir tabela</button></footer>`);
       m.querySelector('#tds').onclick=async()=>{const bt=m.querySelector('#tds');bt.disabled=true;bt.textContent='Excluindo…';try{const r=await api('excluirTabela',{id:t.id,moverPara:m.querySelector('#tdm').value});toast(`Tabela excluída${r.clientesMovidos?' · '+r.clientesMovidos+' cliente(s) movidos':''}`);m.fechar();vTabelas()}catch(x){bt.disabled=false;bt.textContent='Excluir tabela';falha(x)}}}
   };
 }
