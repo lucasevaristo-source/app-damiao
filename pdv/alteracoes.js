@@ -46,6 +46,7 @@ const PdvAlteracoes=(()=>{
             const pagamentos=[...modal.querySelectorAll('.alteracao-pagamento')].map(row=>{const formaId=row.querySelector('select').value,f=CAT.formas.find(x=>String(x.id)===formaId);if(!f)throw Error('Selecione uma forma de pagamento válida.');return {formaId,nome:f.nome,valor:PdvMoney.centavos(row.querySelector('[data-valor]').value)};});
             nova.pagamentos=PdvMoney.pagamentos(pagamentos,nova.total,CAT.formas);nova.recebido=pagamentos.reduce((s,p)=>s+p.valor,0);nova.troco=Math.max(0,nova.recebido-nova.total);if(!restrito)nova.cpf=form.elements.cpf.value.trim();const clienteId=form.elements.cliente.value;nova.cliente=clienteId?{...clientesPdvVisiveis().find(c=>String(c.id)===clienteId)}:null;
           }
+          if(nova&&(nova.pagamentos||[]).some(p=>/faturad/i.test((CAT.formas.find(f=>String(f.id)===String(p.formaId))||{}).nome||p.nome||''))&&!nova.cliente)throw Error('Venda Faturado precisa de cliente. Escolha o cliente antes de salvar.');
           const motivo=form.elements.motivo.value.trim();if(motivo.length<3)throw Error('Informe o motivo da alteração. Sem motivo, a correção não é salva.');
           op={id:uid(),tipo:restrito?'editar':tipo,semSenha:restrito,anterior:payload(atual),nova:nova?payload(nova):null,local:nova,motivo};atual.alteracaoPendente=op;await DB.put('vendas',atual);
         }

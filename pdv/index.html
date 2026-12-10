@@ -667,7 +667,7 @@ function newCart(){return{itens:[],cliente:null,cpf:'',descPct:0,descVal:0,taxa:
 
 async function loadCfg(){const m=await DB.get('meta','cfg');CFG={...DEF_CFG,...(m?m.v:{})}}
 async function saveCfg(){const caixa=typeof PdvCaixa!=='undefined'&&PdvCaixa.caixaSalvo?PdvCaixa.caixaSalvo():CFG.caixa;await DB.put('meta',{id:'cfg',v:{...CFG,caixa}})}
-const rankForma=f=>{const n=norm(f.nome);return /dinheiro/.test(n)?0:/credito/.test(n)?1:/debito/.test(n)?2:/pix/.test(n)?3:9};
+const rankForma=f=>{const n=norm(f.nome);return /dinheiro/.test(n)?0:/credito/.test(n)?1:/debito/.test(n)?2:/pix/.test(n)?3:/faturad/.test(n)?4:9};
 async function loadCat(){
   for(const k of Object.keys(CAT))CAT[k]=await DB.all(k);
   IDX.cod=new Map();
@@ -984,6 +984,7 @@ async function finalizarComCaixa(){
     const tot=total(),pg=pago();
     // o troco sai do dinheiro: no Bling entra o valor da venda
     const pags=PdvMoney.pagamentos(cart.pagamentos,tot,CAT.formas);
+    if(pags.some(p=>/faturad/i.test((CAT.formas.find(f=>String(f.id)===String(p.formaId))||{}).nome||''))&&!cart.cliente)throw Error('Venda Faturado precisa de cliente: escolha o cliente (F8) antes de finalizar.');
     const venda={id:uid(),caixaSessaoId:PdvCaixa.aberto.id,usuarioId:PdvCaixa.usuario.id,numero:await nextNumero(),criadaEm:new Date().toISOString(),dia:today(),caixa:CFG.caixa,operador:PdvCaixa.usuario.nome,vendedorId:PdvCaixa.vendedor()?(PdvCaixa.usuario.vendedorId||null):(CFG.vendedorId||null),
       cliente:cart.cliente?{id:cart.cliente.id,nome:cart.cliente.nome,fantasia:cart.cliente.fantasia||'',documento:cart.cliente.documento||''}:null,
       cpf:cart.cpf||'',itens:[...cart.itens.map(i=>({...i,total:itemTotal(i)})),...itemAcrescimo()],subtotal:semDesc()+acrescimo(),desconto:descTotal(),acrescimo:acrescimo(),taxaEntrega:taxaEnt(),obs:(cart.obs||'').trim(),total:tot,
@@ -1094,7 +1095,8 @@ const Sync={
     const prods=(j.produtos||[]).filter(p=>p.situacao!=='I').map(p=>({id:String(p.id),codigo:p.codigo||'',gtin:p.gtin||'',nome:p.nome,preco:+p.preco||0,unidade:p.unidade||'UN',ncm:p.ncm||'',categoria:p.categoria||''}));
     await DB.replace('produtos',prods);
     await DB.replace('clientes',(j.clientes||[]).map(c=>({id:String(c.id),nome:c.nome,fantasia:c.fantasia||'',documento:c.documento||'',cidade:c.cidade||'',listaId:c.listaId||null})));
-    await DB.replace('formas',(j.formas||[]).map(f=>({id:String(f.id),nome:f.nome,troco:!!f.troco||/dinheiro/i.test(f.nome),padraoPdv:/dinheiro|cr[eé]dito|d[eé]bito|pix/i.test(f.nome)})));
+    await DB.replace('formas',(j.formas||[]).map(f=>({id:String(f.id),nome:f.nome,troco:!!f.troco||/dinheiro/i.test(f.nome),padraoPdv:/dinheiro|cr[eé]dito|d[eé]bito|pix|faturad/i.test(f.nome)})));
+    if(Array.isArray(CFG.formasAtivas)){const fat=(j.formas||[]).filter(f=>/faturad/i.test(f.nome)).map(f=>String(f.id)).filter(id=>!CFG.formasAtivas.includes(id)&&!(CFG.faturadoAtivado||[]).includes(id));if(fat.length){CFG.formasAtivas=[...CFG.formasAtivas,...fat];CFG.faturadoAtivado=[...(CFG.faturadoAtivado||[]),...fat];await saveCfg();}}
     await DB.replace('listas',(j.listas||[]).map(l=>({id:String(l.id),nome:l.nome,precos:l.precos||{}})));
     await DB.replace('vendedores',(j.vendedores||[]).map(v=>({id:String(v.id),nome:v.nome})));
     await DB.put('meta',{id:'sync',v:{em:new Date().toISOString(),demo:false,versao:j.versao||''}});
@@ -1274,7 +1276,7 @@ async function seedDemo(force){
   await DB.replace('produtos',P.map(([cat,c,g,n,p],i)=>({id:'ex'+i,categoria:cat,codigo:c,gtin:g,nome:n,preco:p,unidade:/^CX|caixa/i.test(c+' '+n)?'CX':'UN',ncm:''})));
   await DB.replace('clientes',[{id:'exc1',nome:'Lanchonete Exemplo Ltda',fantasia:'Lanchonete Exemplo',documento:'00.000.000/0001-00',cidade:'Tatuí'},
    {id:'exc2',nome:'Hamburgueria Modelo ME',fantasia:'Hamburgueria Modelo',documento:'',cidade:'Boituva',listaId:'exl1'},{id:'exc3',nome:'Bar do Teste',fantasia:'',documento:'',cidade:'Cerquilho'}]);
-  await DB.replace('formas',[['7922572','Dinheiro',1],['11401332','Cartão de Crédito'],['11401333','Cartão de Débito'],['7922578','Pix'],['7922573','Boleto']].map(([id,n,t])=>({id,nome:n,troco:!!t,padraoPdv:/dinheiro|cr[eé]dito|d[eé]bito|pix/i.test(n)})));
+  await DB.replace('formas',[['7922572','Dinheiro',1],['11401332','Cartão de Crédito'],['11401333','Cartão de Débito'],['7922578','Pix'],['7922573','Boleto']].map(([id,n,t])=>({id,nome:n,troco:!!t,padraoPdv:/dinheiro|cr[eé]dito|d[eé]bito|pix|faturad/i.test(n)})));
   await DB.replace('listas',[{id:'exl1',nome:'Atacado (exemplo)',precos:{ex0:12.5,ex1:10.4}}]);
   await DB.replace('vendedores',[]);
   await DB.put('meta',{id:'sync',v:{em:new Date().toISOString(),demo:true}});
