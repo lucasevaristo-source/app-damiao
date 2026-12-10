@@ -941,7 +941,7 @@ function abrirLancamentoEstoque(produtos,selecionado,dep){
   el('#elcancelaredicao').onclick=limpar;
   let FORN=[];
   const carregarForn=async atualizar=>{try{const f=await api('estoqueFornecedores',atualizar?{atualizar:1}:{},true);FORN=f.lista;if(!r.fornecedorId||!FORN.some(x=>x.id===r.fornecedorId))r.fornecedorId=f.principal;
-    el('#elfornecedor').innerHTML=FORN.map(x=>`<option value="${esc(x.id)}"${x.id===r.fornecedorId?' selected':''}>${esc(x.nome)}${x.id===f.principal?' (principal)':''}</option>`).join('');r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||'';salvar();travar();}
+    el('#elfornecedor').innerHTML=FORN.map(x=>`<option value="${esc(x.id)}"${x.id===r.fornecedorId?' selected':''}>${esc(x.nome)}${FORN.filter(y=>y.nome===x.nome).length>1&&x.documento?' · '+esc(x.documento.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5')):''}${x.id===f.principal?' (principal)':''}</option>`).join('');r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||'';salvar();travar();}
     catch(e){el('#elfornecedor').innerHTML='<option value="">Não foi possível carregar</option>';falha(e)}};
   el('#elfornecedor').onchange=()=>{r.fornecedorId=el('#elfornecedor').value;r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||'';salvar();};
   el('#elfornatual').onclick=()=>carregarForn(true);carregarForn(false);
