@@ -350,7 +350,7 @@ function apiRede(acao,dados,quieto){
    Ao voltar para uma tela, mostra na hora o que já tinha e confere com o servidor em segundo plano;
    se mudou, redesenha a tela sozinho (sem atrapalhar quem está digitando ou com janela aberta).
    Qualquer gravação limpa tudo, para nunca mostrar dado velho depois de salvar. */
-const LEITURA_CACHE=/^(listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
+const LEITURA_CACHE=/^(estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
 const CACHE_API={},PEND_API={};let NAV=0,RERENDER_T=0;
 const copia=x=>x==null?x:JSON.parse(JSON.stringify(x));
 function limparCacheApi(){for(const k in CACHE_API)delete CACHE_API[k]}
@@ -850,7 +850,8 @@ function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
   function resultado(x){
     if(x.estado==='concluido'){M().innerHTML=`<div class="ph"><div><h1>${tit}: concluído</h1><p>Registrado no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} · ${esc(x.deposito)}${x.destino?' → '+esc(x.destino):''}</div>${x.obs?`<div><b>Motivo:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">${esc(x.usuario)} · ${dth(x.data)}</div><div><button class="btn" id="emest">Voltar ao estoque</button> <button class="btn o" id="emoutro">Lançar outro</button></div></div>`;
       el('#emest').onclick=vEstoque;el('#emoutro').onclick=()=>abrirMovimentoEstoque(produtos,tipo,null,dep);return}
-    el('#emaviso').innerHTML=`<div class="msg bad"><b>Aguardando conferência</b><p>${x.itens.filter(i=>i.estado==='lancado').length} de ${x.itens.length} produtos confirmados no Bling. Os já enviados não serão repetidos. Confira no Bling os itens abaixo.</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':esc(i.erro||'Conferir no Bling')}</td></tr>`).join('')}</tbody></table></div></div>`;
+    el('#emaviso').innerHTML=`<div class="msg bad"><b>Aguardando conferência</b><p>${x.itens.filter(i=>i.estado==='lancado').length} de ${x.itens.length} produtos confirmados no Bling. Os já enviados não serão repetidos.</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td>${situacaoItemEstoque(i)}</td></tr>`).join('')}</tbody></table></div>${botoesConferencia(x,'movimento')}</div>`;
+    el('#emaviso').onclick=e=>acaoConferencia(e,resultado);
   }
   el('#emfinal').onsubmit=async e=>{e.preventDefault();if(busy||!r.itens.length)return;
     if(el('#emproduto').value.trim()||el('#emqtd').value.trim()){toast('Adicione o produto digitado à lista ou apague o campo antes de concluir.');return}
@@ -863,14 +864,28 @@ function abrirMovimentoEstoque(produtos,tipo,selecionado,dep){
   render();if(selecionado){el('#emproduto').value=label(selecionado);mostrarSaldo();el('#emqtd').focus()}
 }
 async function verMovimentosEstoque(){
-  try{const l=await api('estoqueMovimentos');modal(`<header><h3>Movimentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.tipoNome)} · ${esc(x.deposito)}${x.destino?' → '+esc(x.destino):''}</b><span class="pill ${x.estado==='concluido'?'p-ok':'p-wait'}">${x.estado==='concluido'?'Concluído':'Conferir'}</span></div><p>${dth(x.data)} · ${esc(x.usuario)}${x.obs?' · '+esc(x.obs):''}</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r num">${qtdBR(i.quantidade)} ${esc(i.unidade||'')}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':esc(i.erro||'Conferir no Bling')}</td></tr>`).join('')}</tbody></table></div></div>`).join('')||'<div class="empty"><b>Nenhum movimento ainda</b>Saídas, acertos e transferências aparecem aqui.</div>'}</div>`,{wide:true})}catch(e){falha(e)}
+  try{const l=await api('estoqueMovimentos');const m=modal(`<header><h3>Movimentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.tipoNome)} · ${esc(x.deposito)}${x.destino?' → '+esc(x.destino):''}</b>${pillEstoque(x)}</div><p>${dth(x.data)} · ${esc(x.usuario)}${x.obs?' · '+esc(x.obs):''}</p><div class="scroll"><table class="t"><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r num">${qtdBR(i.quantidade)} ${esc(i.unidade||'')}</td><td>${situacaoItemEstoque(i)}</td></tr>`).join('')}</tbody></table></div>${botoesConferencia(x,'movimento')}</div>`).join('')||'<div class="empty"><b>Nenhum movimento ainda</b>Saídas, acertos e transferências aparecem aqui.</div>'}</div>`,{wide:true});m.onclick=e=>acaoConferencia(e,()=>{m.fechar();verMovimentosEstoque()})}catch(e){falha(e)}
 }
 
 /* Entrada individual e em lote compartilham revisão, custo e proteção contra repetição. */
 function estoqueValor(v){const s=String(v??'').trim();return s?Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s):NaN}
 function estoqueRascunhoChave(){return 'dm_estoque_rascunho_'+ME.id}
 function estoqueLerRascunho(){try{return JSON.parse(store.get(estoqueRascunhoChave())||'null')}catch(e){return null}}
-function estoqueNovoRascunho(){return {id:crypto.randomUUID(),itens:[],fornecedor:'',obs:'',enviado:false}}
+function estoqueNovoRascunho(){return {id:crypto.randomUUID(),itens:[],fornecedor:'',fornecedorId:'',obs:'',enviado:false}}
+/* preço mínimo de venda sugerido: custo × 1,35, arredondado para cima até terminar em ,90 ou ,99 */
+const vendaMinima=c=>{if(!(c>0))return 0;const v=Math.ceil(Math.round(c*1.35*1e6)/1e4-1e-7)/100,k=Math.floor(v);for(const x of [k+.9,k+.99,k+1.9])if(x>=v-1e-9)return Math.round(x*100)/100;return v};
+const situacaoItemEstoque=i=>i.estado==='lancado'?'Lançado'+(i.custoBling&&i.custoBling!=='ok'?' (custo não atualizado)':''):i.estado==='pendente'?'Não enviado':i.reenviavel?'Recusado pelo Bling — pode reenviar':'Conferir no Bling';
+const pillEstoque=x=>x.estado==='concluido'?'<span class="pill p-ok">Concluído</span>':x.estado==='descartado'?'<span class="pill">Descartado</span>':'<span class="pill p-wait">Conferir</span>';
+function botoesConferencia(x,tipo){return x.estado==='concluido'||x.estado==='descartado'?'':`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${x.reenviavel?`<button class="btn sm g" data-reenviar="${esc(x.id)}" data-tipo="${tipo}">Reenviar ao Bling</button>`:''}${GESTAO()?`<button class="btn sm o" data-descartar="${esc(x.id)}" data-tipo="${tipo}">Descartar (já resolvido)</button>`:''}</div>`}
+async function acaoConferencia(e,depois){
+  const re=e.target.closest('[data-reenviar]'),de=e.target.closest('[data-descartar]');if(!re&&!de)return false;
+  const b=re||de,id=b.dataset.reenviar||b.dataset.descartar,tipo=b.dataset.tipo;
+  if(de){const motivo=prompt('Descartar sem mexer no Bling. Motivo (opcional):','');if(motivo===null)return true;}
+  b.disabled=true;b.textContent='Aguarde…';
+  try{const x=re?await api('estoqueReenviar',{tipo,id}):await api('estoqueDescartar',{tipo,id,motivo:''});toast(x.estado==='concluido'?'Enviado ao Bling':x.estado==='descartado'?'Descartado':'Ainda em conferência');depois&&depois(x)}
+  catch(er){b.disabled=false;b.textContent=re?'Reenviar ao Bling':'Descartar (já resolvido)';falha(er)}
+  return true;
+}
 function abrirLancamentoEstoque(produtos,selecionado,dep){
   let r=estoqueLerRascunho()||estoqueNovoRascunho(),editando=-1,busy=false;if(!r.deposito||(!r.enviado&&!r.itens.length&&dep))r.deposito=dep||r.deposito||DEPS_OK[0][0];if(!DEPS_OK.some(d=>d[0]===r.deposito)&&!r.enviado)r.deposito=DEPS_OK[0][0];
   const salvar=()=>store.set(estoqueRascunhoChave(),JSON.stringify(r));
@@ -882,25 +897,26 @@ function abrirLancamentoEstoque(produtos,selecionado,dep){
       <h3 style="font-size:16px">Adicionar produto</h3>
       <div class="field"><label for="elproduto">Produto</label><input id="elproduto" list="elprodutos" placeholder="Busque pelo nome ou código" autocomplete="off" required><datalist id="elprodutos">${produtos.map(p=>`<option value="${esc(label(p))}"></option>`).join('')}</datalist></div>
       <div id="elsaldo" style="font-size:13px;color:var(--muted)"></div>
-      <div class="grid2"><div class="field"><label for="elpreco">Preço de compra unitário (R$)</label><input id="elpreco" inputmode="decimal" placeholder="0,00" required></div>
+      <div class="grid2"><div class="field"><label for="elpreco">Preço de compra unitário (R$)</label><input id="elpreco" inputmode="decimal" placeholder="0,00" required><div id="elsug" style="font-size:12px;color:var(--muted);margin-top:4px"></div></div>
       <div class="field"><label for="elqtd">Quantidade recebida</label><input id="elqtd" inputmode="decimal" placeholder="Ex.: 10" required></div></div>
       <div><button class="btn" id="eladicionar" type="submit">Adicionar à lista</button> <button class="btn o" id="elcancelaredicao" type="button" hidden>Cancelar edição</button></div>
     </form>
     <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><h3 style="font-size:16px">Produtos do lançamento</h3><div id="ellista" class="scroll"></div><div id="eltotal" class="tot"></div></div>
     <form class="card" id="elfinal" style="padding:18px;display:flex;flex-direction:column;gap:14px">
-      <h3 style="font-size:16px">Informações da compra</h3><div class="field"><label for="elfornecedor">Fornecedor</label><input id="elfornecedor" maxlength="150" value="${esc(r.fornecedor)}" placeholder="Nome do fornecedor" required></div>
+      <h3 style="font-size:16px">Informações da compra</h3><div class="field"><label for="elfornecedor">Fornecedor (cadastro do Bling)</label><div style="display:flex;gap:8px"><select class="inp" id="elfornecedor" required><option value="">Carregando fornecedores…</option></select><button type="button" class="btn o sm" id="elfornatual" title="Buscar de novo no Bling">Atualizar</button></div><div style="font-size:12px;color:var(--muted);margin-top:4px">O preço de compra vira o custo do produto no Bling para este fornecedor.</div></div>
       <div class="field"><label for="elobs">Observações</label><textarea id="elobs" maxlength="1000" placeholder="Nota fiscal, data do recebimento ou outras informações">${esc(r.obs)}</textarea></div>
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><span id="elrascunho" style="font-size:13px;color:var(--muted)">Rascunho salvo neste navegador.</span><button class="btn g" type="submit" id="elconcluir">Concluir lançamento de estoque</button></div>
     </form>`;
   const el=s=>$(s),produto=()=>produtos.find(p=>label(p)===el('#elproduto').value);
-  const travar=()=>{$$('#elitem input, #elitem button, #elfornecedor, #elobs, #eldep, #ellista button').forEach(e=>e.disabled=r.enviado||busy);el('#elvoltar').disabled=busy;el('#elconcluir').disabled=busy||!r.itens.length;el('#elconcluir').textContent=busy?'Aguarde…':r.enviado?'Verificar lançamento':'Concluir lançamento de estoque';};
+  const travar=()=>{$$('#elitem input, #elitem button, #elfornecedor, #elfornatual, #elobs, #eldep, #ellista button:not([data-usarpreco])').forEach(e=>e.disabled=r.enviado||busy);el('#elvoltar').disabled=busy;el('#elconcluir').disabled=busy||!r.itens.length;el('#elconcluir').textContent=busy?'Aguarde…':r.enviado?'Verificar lançamento':'Concluir lançamento de estoque';};
   const render=()=>{
-    el('#ellista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Preço de compra</th><th class="r">Quantidade</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>`<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${R$(i.precoCompra)}</td><td class="r num">${i.quantidade.toLocaleString('pt-BR')}</td><td class="r num">${R$(Math.round(i.precoCompra*i.quantidade*100)/100)}</td><td class="r"><button type="button" class="btn o sm" data-editar="${n}">Editar</button> <button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b>Escolha o produto, informe o preço e a quantidade e clique em Adicionar à lista.</div>';
+    el('#ellista').innerHTML=r.itens.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Preço de compra</th><th class="r">Quantidade</th><th class="r">Subtotal</th><th class="r">Venda mín. sugerida</th><th></th></tr></thead><tbody>${r.itens.map((i,n)=>{const p=produtos.find(x=>String(x.id)===String(i.produtoId))||{},min=vendaMinima(i.precoCompra),atual=+p.preco||0;return `<tr><td><b>${esc(i.produto)}</b><div style="font-size:12px;color:var(--muted)">${esc(i.codigo)} · ${esc(i.unidade)}</div></td><td class="r num">${R$(i.precoCompra)}</td><td class="r num">${i.quantidade.toLocaleString('pt-BR')}</td><td class="r num">${R$(Math.round(i.precoCompra*i.quantidade*100)/100)}</td><td class="r num"><b>${R$(min)}</b><div style="font-size:12px;color:${!atual||atual<min?'var(--red)':'var(--muted)'}">${atual?'venda atual '+R$(atual):'sem preço de venda'}</div>${(!atual||atual<min)&&ME.papel==='master'?`<button type="button" class="btn sm o" data-usarpreco="${n}" style="margin-top:4px">Usar ${R$(min)}</button>`:''}</td><td class="r"><button type="button" class="btn o sm" data-editar="${n}">Editar</button> <button type="button" class="btn o sm" data-remover="${n}">Remover</button></td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum produto adicionado</b>Escolha o produto, informe o preço e a quantidade e clique em Adicionar à lista.</div>';
     el('#eltotal').innerHTML=`<span>Total · ${r.itens.length} produto${r.itens.length===1?'':'s'}</span><span class="num">${R$(r.itens.reduce((s,i)=>s+Math.round(i.precoCompra*i.quantidade*100),0)/100)}</span>`;travar();
   };
-  const limpar=()=>{editando=-1;el('#elitem').reset();el('#elsaldo').textContent='';el('#eladicionar').textContent='Adicionar à lista';el('#elcancelaredicao').hidden=true;};
+  const limpar=()=>{editando=-1;el('#elitem').reset();el('#elsaldo').textContent='';el('#elsug').textContent='';el('#eladicionar').textContent='Adicionar à lista';el('#elcancelaredicao').hidden=true;};
   el('#elproduto').oninput=()=>{const p=produto();el('#elsaldo').textContent=p?'Saldo em '+depNome(r.deposito)+': '+qtdBR(p[r.deposito])+' '+(p.unidade||'')+' · total '+qtdBR(p.saldo):'';};
   el('#eldep').onchange=()=>{r.deposito=el('#eldep').value;salvar();el('#elproduto').oninput();};
+  el('#elpreco').oninput=()=>{const c=estoqueValor(el('#elpreco').value),p=produto();el('#elsug').textContent=c>0?'Venda mínima sugerida: '+R$(vendaMinima(c))+(p&&+p.preco?' · venda atual '+R$(+p.preco):p?' · produto sem preço de venda':''):'';};
   el('#elitem').onsubmit=e=>{
     e.preventDefault();if(busy||r.enviado)return;
     const p=produto(),q=estoqueValor(el('#elqtd').value),preco=estoqueValor(el('#elpreco').value);
@@ -913,29 +929,38 @@ function abrirLancamentoEstoque(produtos,selecionado,dep){
     const i={produtoId:String(p.id),produto:p.nome,codigo:p.codigo||'',unidade:p.unidade||'',quantidade:q,precoCompra:Math.round(preco*100)/100};
     if(editando>=0)r.itens[editando]=i;else r.itens.push(i);salvar();limpar();render();el('#elproduto').focus();
   };
-  el('#ellista').onclick=e=>{
+  el('#ellista').onclick=async e=>{
+    const up=e.target.closest('[data-usarpreco]');
+    if(up){const i=r.itens[+up.dataset.usarpreco],min=vendaMinima(i.precoCompra);if(!confirm(`Definir o preço de venda de ${i.produto} no Bling para ${R$(min)}?`))return;up.disabled=true;
+      try{await api('salvarProdutoBling',{produtoId:i.produtoId,preco:min});const p=produtos.find(x=>String(x.id)===String(i.produtoId));if(p)p.preco=min;toast('Preço de venda atualizado no Bling');render()}catch(er){up.disabled=false;falha(er)}return}
     if(busy||r.enviado)return;
     const rem=e.target.closest('[data-remover]'),ed=e.target.closest('[data-editar]');
     if(rem){const n=+rem.dataset.remover;r.itens.splice(n,1);limpar();salvar();render();}
     if(ed){editando=+ed.dataset.editar;const i=r.itens[editando],p=produtos.find(p=>String(p.id)===String(i.produtoId));el('#elproduto').value=p?label(p):i.produto;el('#elpreco').value=i.precoCompra.toFixed(2).replace('.',',');el('#elqtd').value=String(i.quantidade).replace('.',',');el('#eladicionar').textContent='Salvar item';el('#elcancelaredicao').hidden=false;el('#elproduto').oninput();el('#elpreco').focus();}
   };
   el('#elcancelaredicao').onclick=limpar;
-  el('#elfornecedor').oninput=()=>{r.fornecedor=el('#elfornecedor').value;salvar();};
+  let FORN=[];
+  const carregarForn=async atualizar=>{try{const f=await api('estoqueFornecedores',atualizar?{atualizar:1}:{},true);FORN=f.lista;if(!r.fornecedorId||!FORN.some(x=>x.id===r.fornecedorId))r.fornecedorId=f.principal;
+    el('#elfornecedor').innerHTML=FORN.map(x=>`<option value="${esc(x.id)}"${x.id===r.fornecedorId?' selected':''}>${esc(x.nome)}${x.id===f.principal?' (principal)':''}</option>`).join('');r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||'';salvar();travar();}
+    catch(e){el('#elfornecedor').innerHTML='<option value="">Não foi possível carregar</option>';falha(e)}};
+  el('#elfornecedor').onchange=()=>{r.fornecedorId=el('#elfornecedor').value;r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||'';salvar();};
+  el('#elfornatual').onclick=()=>carregarForn(true);carregarForn(false);
   el('#elobs').oninput=()=>{r.obs=el('#elobs').value;salvar();};
   el('#elvoltar').onclick=()=>{if(!busy)vEstoque();};
   function resultado(x){
     if(x.estado==='concluido'){
       store.del(estoqueRascunhoChave());
-      M().innerHTML=`<div class="ph"><div><h1>Lançamento concluído</h1><p>As entradas foram registradas no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} lançado${x.itens.length===1?'':'s'} com sucesso.</div><div><b>Depósito:</b> ${esc(x.deposito||'')}</div><div><b>Fornecedor:</b> ${esc(x.fornecedor)}</div><div><b>Total da compra:</b> ${R$(x.total)}</div>${x.obs?`<div><b>Observações:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">Responsável: ${esc(x.usuario)} · ${dth(x.data)}<br>Lançamento ${esc(x.id)}</div><div><button class="btn" id="elestoque">Voltar ao estoque</button> <button class="btn o" id="eloutro">Novo lançamento</button></div></div>`;
+      M().innerHTML=`<div class="ph"><div><h1>Lançamento concluído</h1><p>As entradas foram registradas no Bling.</p></div></div><div class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px"><div class="msg ok">${x.itens.length} produto${x.itens.length===1?'':'s'} lançado${x.itens.length===1?'':'s'} com sucesso.</div><div><b>Depósito:</b> ${esc(x.deposito||'')}</div><div><b>Fornecedor:</b> ${esc(x.fornecedor)}</div>${x.itens.some(i=>i.custoBling&&i.custoBling!=='ok')?'<div class="msg info">Entradas lançadas, mas o custo de alguns produtos não foi atualizado no Bling. Confira o fornecedor do produto no Bling.</div>':x.fornecedorId?'<div style="font-size:13px;color:var(--muted)">Custo dos produtos atualizado no Bling para este fornecedor.</div>':''}<div><b>Total da compra:</b> ${R$(x.total)}</div>${x.obs?`<div><b>Observações:</b> ${esc(x.obs)}</div>`:''}<div style="font-size:13px;color:var(--muted)">Responsável: ${esc(x.usuario)} · ${dth(x.data)}<br>Lançamento ${esc(x.id)}</div><div><button class="btn" id="elestoque">Voltar ao estoque</button> <button class="btn o" id="eloutro">Novo lançamento</button></div></div>`;
       el('#elestoque').onclick=vEstoque;el('#eloutro').onclick=()=>abrirLancamentoEstoque(produtos);return;
     }
     const lancados=x.itens.filter(i=>i.estado==='lancado').length;
-    el('#elaviso').innerHTML=`<div class="msg bad"><b>Lançamento aguardando conferência</b><p>${lancados} de ${x.itens.length} produtos confirmados. Os itens enviados não serão repetidos. Peça ao Master ou Administrador para conferir este lançamento no Bling.</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':'Conferir no Bling'}</td></tr>`).join('')}</tbody></table></div><p style="font-size:12px">Referência: ${esc(x.id)}</p></div>`;
+    el('#elaviso').innerHTML=`<div class="msg bad"><b>Lançamento aguardando conferência</b><p>${lancados} de ${x.itens.length} produtos confirmados. Os itens enviados não serão repetidos. Peça ao Master ou Administrador para conferir este lançamento no Bling.</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td>${situacaoItemEstoque(i)}</td></tr>`).join('')}</tbody></table></div><p style="font-size:12px">Referência: ${esc(x.id)}</p>${botoesConferencia(x,'lancamento')}</div>`;
+    el('#elaviso').onclick=e=>acaoConferencia(e,resultado);
   }
   el('#elfinal').onsubmit=async e=>{
     e.preventDefault();if(busy||!r.itens.length)return;
     if(!r.enviado&&(editando>=0||el('#elproduto').value.trim()||el('#elpreco').value.trim()||el('#elqtd').value.trim())){toast('Adicione ou cancele o item em edição antes de concluir.');return}
-    r.fornecedor=el('#elfornecedor').value.trim();r.obs=el('#elobs').value.trim();if(!r.fornecedor){toast('Informe o fornecedor.');return}
+    r.fornecedorId=el('#elfornecedor').value;r.fornecedor=(FORN.find(x=>x.id===r.fornecedorId)||{}).nome||r.fornecedor;r.obs=el('#elobs').value.trim();if(!r.fornecedorId&&!r.enviado){toast('Escolha o fornecedor.');return}
     r.enviado=true;salvar();busy=true;travar();
     try{const x=await api('estoqueLancamento',r);busy=false;travar();resultado(x);}
     catch(err){busy=false;travar();el('#elaviso').innerHTML='<div class="msg info">Não foi possível confirmar a resposta. Clique em Verificar lançamento para consultar com a mesma referência, sem repetir as entradas já enviadas.</div>';falha(err);}
@@ -944,7 +969,7 @@ function abrirLancamentoEstoque(produtos,selecionado,dep){
   if(r.enviado){el('#elaviso').innerHTML='<div class="msg info">Este lançamento já foi enviado. Verifique o resultado antes de iniciar outro.</div>';}
 }
 async function verLancamentosEstoque(){
-  try{const l=await api('estoqueLancamentos');modal(`<header><h3>Lançamentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.fornecedor)}</b><span class="pill ${x.estado==='concluido'?'p-ok':'p-wait'}">${x.estado==='concluido'?'Concluído':'Conferir'}</span></div><p>${dth(x.data)} · ${esc(x.deposito||'Tatuí')} · ${esc(x.usuario)} · ${R$(x.total)}</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Quantidade</th><th class="r">Compra unitária</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="r">${R$(i.precoCompra)}</td><td>${i.estado==='lancado'?'Lançado':i.estado==='pendente'?'Não enviado':'Conferir no Bling'}</td></tr>`).join('')}</tbody></table></div>${x.obs?`<p>${esc(x.obs)}</p>`:''}<div style="font-size:11px;color:var(--muted)">${esc(x.id)}</div></div>`).join('')||'<div class="empty"><b>Nenhum lançamento ainda</b></div>'}</div>`,{wide:true});}catch(e){falha(e)}
+  try{const l=await api('estoqueLancamentos');const m=modal(`<header><h3>Lançamentos de estoque</h3><button data-fechar>×</button></header><div class="body">${l.map(x=>`<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(x.fornecedor)}</b>${pillEstoque(x)}</div><p>${dth(x.data)} · ${esc(x.deposito||'Tatuí')} · ${esc(x.usuario)} · ${R$(x.total)}</p><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Quantidade</th><th class="r">Compra unitária</th><th>Situação</th></tr></thead><tbody>${x.itens.map(i=>`<tr><td>${esc(i.produto)}</td><td class="r">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="r">${R$(i.precoCompra)}</td><td>${situacaoItemEstoque(i)}</td></tr>`).join('')}</tbody></table></div>${x.obs?`<p>${esc(x.obs)}</p>`:''}<div style="font-size:11px;color:var(--muted)">${esc(x.id)}</div>${botoesConferencia(x,'lancamento')}</div>`).join('')||'<div class="empty"><b>Nenhum lançamento ainda</b></div>'}</div>`,{wide:true});m.onclick=e=>acaoConferencia(e,()=>{m.fechar();verLancamentosEstoque()});}catch(e){falha(e)}
 }
 
 /* ===================== PAINEL ===================== */
