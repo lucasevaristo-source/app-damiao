@@ -350,7 +350,7 @@ function apiRede(acao,dados,quieto){
    Ao voltar para uma tela, mostra na hora o que já tinha e confere com o servidor em segundo plano;
    se mudou, redesenha a tela sozinho (sem atrapalhar quem está digitando ou com janela aberta).
    Qualquer gravação limpa tudo, para nunca mostrar dado velho depois de salvar. */
-const LEITURA_CACHE=/^(estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
+const LEITURA_CACHE=/^(comprasListar|comprasFornecedores|estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
 const CACHE_API={},PEND_API={};let NAV=0,RERENDER_T=0;
 const copia=x=>x==null?x:JSON.parse(JSON.stringify(x));
 function limparCacheApi(){for(const k in CACHE_API)delete CACHE_API[k]}
@@ -982,8 +982,8 @@ function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
   setTimeout(preCarregar,0);
   const MOT=ME.papel==='motorista',OPR=OPER();
-  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
-    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
+    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
   <div class="adm"><aside class="side" id="side"><div class="top"><img src="${LOGO}" alt="Damião Burguer Shop"><div class="who"><b>${esc(ME.nome)}</b>${esc(ME.papelNome)}</div></div>
@@ -1003,7 +1003,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',compras:'Compras',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,compras:vCompras,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1124,6 +1124,109 @@ async function pedidoPdfAcao(p,acao,botao){
       toast('PDF baixado. Na conversa do WhatsApp, clique no clipe e anexe o arquivo '+nome+'.');
     }
   }catch(e){falha(e)}finally{if(botao)botao.disabled=false}
+}
+
+/* ===================== COMPRAS: ordem de compra ao fornecedor (10/12/2026) =====================
+   Escolhe pedidos → soma os produtos. Pães vendidos em caixa somam CAIXAS (único total de caixas);
+   pães avulsos/pacotes e os demais produtos somam UNIDADES. Gera o PDF para mandar ao fornecedor. */
+const CAT_PAO=['Pão de hambúrguer','Pão de hot dog','Pães, baguetes e massas'];
+function grupoCompra(i){const n=norm(i.nome||''),pao=CAT_PAO.includes(categoriaAuto(i.nome||''))&&!/massa de pastel|farinha de rosca/.test(n);
+  if(!pao)return 'outros';return (/\bcaixa\b|\bcx\b/.test(n)||norm(i.unidade||'')==='caixa')?'caixas':'paes'}
+const GRUPOS_COMPRA=[['caixas','Pães — em caixas','cx'],['paes','Pães avulsos e pacotes','un'],['outros','Demais produtos','un']];
+function somarCompra(pedidos){const m=new Map();
+  pedidos.forEach(p=>(p.itens||[]).forEach(i=>{const q=+i.qtd||0;if(q<=0)return;const k=i.produtoId?String(i.produtoId):'n:'+norm(i.nome);const a=m.get(k);if(a)a.qtd+=q;else m.set(k,{produtoId:String(i.produtoId||''),codigo:i.codigo||'',nome:i.nome||'',unidade:i.unidade||'',grupo:grupoCompra(i),qtd:q})}));
+  const ord=i=>[GRUPOS_COMPRA.findIndex(g=>g[0]===i.grupo),ORDEM_CAT.indexOf(categoriaAuto(i.nome)),norm(i.nome)];
+  return [...m.values()].map(i=>({...i,qtd:Math.round(i.qtd*1000)/1000})).sort((a,b)=>{const x=ord(a),y=ord(b);return x[0]-y[0]||x[1]-y[1]||x[2].localeCompare(y[2])})}
+const qtdBRc=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
+async function pdfCompra(o){
+  await cdnPDF();const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,X=10,Rr=W-10;
+  const t=(s,x,y,op={})=>{d.setFont('helvetica',op.b?'bold':'normal');d.setFontSize(op.s||9);d.setTextColor(op.c||0);const tx=op.w?d.splitTextToSize(String(s??''),op.w):String(s??'');d.text(tx,x,y,{align:op.a||'left'});return Array.isArray(tx)?tx.length:1};
+  const num=String(o.numero).padStart(4,'0');
+  try{d.addImage(LOGO,'JPEG',X,8,30,22)}catch(e){}
+  t('ORDEM DE COMPRA',Rr,14,{b:1,s:16,a:'right'});t('Nº '+num,Rr,21,{b:1,s:13,a:'right'});
+  t((LOJA.lojaRazao||'Damião Pães').toUpperCase(),X+34,14,{b:1,s:10});t('Emitida em '+new Date(o.data).toLocaleString('pt-BR').replace(',',' às')+(o.usuario?' · por '+o.usuario:''),X+34,19,{s:8.5,c:80});
+  if(o.entrega)t('Entrega desejada: '+brData(o.entrega),X+34,24,{b:1,s:9});
+  d.setDrawColor(200);d.line(X,32,Rr,32);
+  t('Fornecedor',X,38,{s:8,c:100});t(o.fornecedor,X,43,{b:1,s:11,w:120});
+  const tc=(o.itens||[]).filter(i=>i.grupo==='caixas').reduce((s,i)=>s+i.qtd,0);
+  d.setFillColor(29,42,68);d.roundedRect(Rr-52,35,52,14,2,2,'F');t('TOTAL DE CAIXAS DE PÃO',Rr-26,40,{b:1,s:7,c:255,a:'center'});t(qtdBRc(tc),Rr-26,46.5,{b:1,s:13,c:255,a:'center'});
+  let y=56;
+  GRUPOS_COMPRA.forEach(([g,tit,un])=>{const l=(o.itens||[]).filter(i=>i.grupo===g);if(!l.length)return;
+    if(y>H-40){d.addPage();y=14}
+    d.setFillColor(235,238,244);d.rect(X,y,Rr-X,7,'F');t(tit,X+2,y+5,{b:1,s:10});t(un==='cx'?'Caixas':'Unidades',Rr-2,y+5,{b:1,s:9,a:'right'});y+=9;
+    l.forEach((i,k)=>{const ln=d.splitTextToSize(String(i.nome),130),h=Math.max(6.5,ln.length*4.2+2.3);if(y+h>H-18){d.addPage();y=14}
+      if(k%2){d.setFillColor(248,249,251);d.rect(X,y-1,Rr-X,h,'F')}
+      t(i.codigo||'',X+2,y+3.5,{s:8,c:90});t(ln,X+30,y+3.5,{s:9.5});t(qtdBRc(i.qtd),Rr-2,y+3.8,{b:1,s:11,a:'right'});y+=h});
+    if(g==='caixas'){t('Total de caixas: '+qtdBRc(tc),Rr-2,y+4,{b:1,s:10,a:'right'});y+=8}else y+=3});
+  if(o.obs){if(y>H-40){d.addPage();y=14}t('Observações',X,y+4,{b:1,s:9});const lo=t(o.obs,X,y+9,{s:9,w:Rr-X});y+=9+lo*4.2+2}
+  const peds=o.pedidos||[];if(peds.length){if(y>H-30){d.addPage();y=14}t('Pedidos incluídos ('+peds.length+')',X,y+4,{b:1,s:8,c:90});t(peds.map(p=>p.numero).join(' · '),X,y+8.5,{s:7.5,c:90,w:Rr-X})}
+  const n=d.getNumberOfPages();for(let k=1;k<=n;k++){d.setPage(k);d.setDrawColor(200);d.line(X,H-12,Rr,H-12);t('Damião Pães · Ordem de compra Nº '+num+' · página '+k+'/'+n,Rr,H-8,{s:7,c:110,a:'right'})}
+  return d;
+}
+async function compraPdfAcao(o,acao){
+  try{const d=await pdfCompra(o),nome='ordem_compra_'+String(o.numero).padStart(4,'0')+'.pdf';
+    if(acao==='baixar'){d.save(nome);return}
+    const blob=d.output('blob');
+    if(acao==='ver'){const u=URL.createObjectURL(blob),w=window.open(u,'_blank');if(!w){d.save(nome);toast('O navegador bloqueou a janela: o PDF foi baixado.')}setTimeout(()=>URL.revokeObjectURL(u),120000);return}
+    const txt=`Olá! Segue a ordem de compra nº ${String(o.numero).padStart(4,'0')} da Damião Pães${o.entrega?' para entrega em '+brData(o.entrega):''}.`;
+    const f=new File([blob],nome,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:txt,title:'Ordem de compra '+o.numero});return}catch(e){if(e&&e.name==='AbortError')return}}
+    d.save(nome);window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');toast('PDF baixado. No WhatsApp, clique no clipe e anexe o arquivo '+nome+'.');
+  }catch(e){falha(e)}
+}
+function botoesCompraPdf(o){return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-cpdf="ver" data-oc="${esc(o.id)}">Visualizar PDF</button><button class="btn sm o" data-cpdf="baixar" data-oc="${esc(o.id)}">Baixar PDF</button><button class="btn sm o" data-cpdf="whats" data-oc="${esc(o.id)}">Enviar no WhatsApp</button></div>`}
+async function vCompras(){
+  M().innerHTML=`<div class="ph"><div><h1>Compras</h1><p>Escolha os pedidos e gere a ordem de compra em PDF para o fornecedor. Pães em caixa são somados em caixas; os demais produtos em unidades.</p></div>
+    <div class="toolbar"><button class="btn" id="cpnova">Nova ordem</button><button class="btn o" id="cphist">Ordens geradas</button></div></div><div id="cpcorpo"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
+  let OCS=[];const carregarOCs=async()=>{try{OCS=await api('comprasListar',{},true)}catch(e){OCS=[]}};
+  const hist=async()=>{$('#cpcorpo').innerHTML='<div class="empty"><b>Carregando…</b></div>';await carregarOCs();
+    $('#cpcorpo').innerHTML=OCS.length?OCS.map(o=>`<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Ordem Nº ${String(o.numero).padStart(4,'0')} · ${esc(o.fornecedor)}</b><span>${dth(o.data)}</span></div><p style="margin:6px 0">${o.pedidos.length} pedido(s) · <b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s)${o.entrega?' · entrega '+brData(o.entrega):''} · por ${esc(o.usuario)}</p>${botoesCompraPdf(o)}</div>`).join(''):'<div class="empty"><b>Nenhuma ordem gerada ainda</b></div>';
+    $('#cpcorpo').onclick=e=>{const b=e.target.closest('[data-cpdf]');if(!b)return;const o=OCS.find(x=>x.id===b.dataset.oc);if(o)compraPdfAcao(o,b.dataset.cpdf)}};
+  const nova=async()=>{
+    $('#cpcorpo').innerHTML='<div class="empty"><b>Carregando pedidos…</b></div>';
+    let peds=[],clis=[],forn={principal:'',lista:[]};
+    try{[peds,clis]=await Promise.all([api('listarPedidos',{},true),api('listarClientes',{},true).catch(()=>[])]);await carregarOCs();forn=await api('comprasFornecedores',{},true).catch(()=>forn)}catch(e){$('#cpcorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+    const cmap={};(clis||[]).forEach(c=>cmap[c.id]=c);const naOC={};OCS.forEach(o=>o.pedidos.forEach(p=>{(naOC[p.id]=naOC[p.id]||[]).push(o.numero)}));
+    const hoje=new Date(),ini=new Date(hoje.getTime()-6*864e5),iso=x=>x.toLocaleDateString('sv-SE');
+    const amanha=new Date(hoje.getTime()+864e5);
+    const sel=new Set();
+    $('#cpcorpo').innerHTML=`<div class="card" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field"><label for="cpde">De</label><input class="inp" type="date" id="cpde" value="${iso(ini)}"></div>
+        <div class="field"><label for="cpate">Até</label><input class="inp" type="date" id="cpate" value="${iso(hoje)}"></div>
+        <div class="field"><label for="cpst">Situação</label><select class="inp" id="cpst"><option value="ativos">Em aberto e em separação</option><option value="todos">Todos (menos cancelados)</option></select></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cpsem" checked> Esconder pedidos já incluídos em ordem</label>
+        <input class="inp" id="cpbusca" placeholder="Buscar cliente ou nº" style="max-width:220px"></div>
+      <div class="card" style="padding:0;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px;flex-wrap:wrap"><b id="cpcont">0 selecionados</b><div style="display:flex;gap:8px"><button class="btn sm o" id="cptodos">Selecionar todos</button><button class="btn sm o" id="cplimpar">Limpar</button></div></div><div class="scroll" id="cplista"></div></div>
+      <div class="card" style="padding:14px;margin-top:10px" id="cpresumo"></div>
+      <div class="card" style="padding:14px;margin-top:10px;display:flex;flex-direction:column;gap:12px">
+        <div class="grid2"><div class="field"><label for="cpforn">Fornecedor</label><select class="inp" id="cpforn">${forn.lista.map(f=>`<option value="${esc(f.id)}"${f.id===forn.principal?' selected':''}>${esc(f.nome)}${forn.lista.filter(y=>y.nome===f.nome).length>1&&f.documento?' · '+esc(f.documento):''}${f.id===forn.principal?' (principal)':''}</option>`).join('')||'<option value="">DAMIAO BURGUER SHOP LTDA</option>'}</select></div>
+        <div class="field"><label for="cpent">Entrega desejada</label><input class="inp" type="date" id="cpent" value="${iso(amanha)}"></div></div>
+        <div class="field"><label for="cpobs">Observações para o fornecedor</label><textarea class="inp" id="cpobs" rows="2" maxlength="1000"></textarea></div>
+        <div style="text-align:right"><button class="btn g" id="cpgerar" disabled>Gerar ordem de compra</button></div></div>`;
+    const ativos=p=>!/cancel/i.test(p.status||'')&&($('#cpst').value==='todos'||/recebido|separa|aberto|enviado/i.test(p.status||''));
+    const visiveis=()=>{const de=$('#cpde').value,ate=$('#cpate').value,q=norm($('#cpbusca').value),sem=$('#cpsem').checked;
+      return peds.filter(p=>{const dia=String(p.data).slice(0,10),c=cmap[p.clienteId]||{};return (!de||dia>=de)&&(!ate||dia<=ate)&&ativos(p)&&(!sem||!naOC[p.id]||sel.has(p.id))&&(!q||norm((c.fantasia||'')+' '+(c.nome||'')+' '+p.numero).includes(q))})};
+    const cxPed=p=>(p.itens||[]).filter(i=>grupoCompra(i)==='caixas').reduce((s,i)=>s+(+i.qtd||0),0);
+    const render=()=>{const l=visiveis();
+      $('#cplista').innerHTML=l.length?`<table class="t"><thead><tr><th></th><th>Pedido</th><th>Data</th><th>Cliente</th><th>Situação</th><th class="r">Caixas de pão</th></tr></thead><tbody>${l.map(p=>{const c=cmap[p.clienteId]||{};return `<tr><td><input type="checkbox" data-ped="${esc(p.id)}"${sel.has(p.id)?' checked':''} aria-label="Selecionar pedido ${esc(p.numero)}"></td><td><b>${esc(p.numero)}</b>${naOC[p.id]?`<div style="font-size:11px;color:var(--muted)">já na ordem ${naOC[p.id].map(n=>String(n).padStart(4,'0')).join(', ')}</div>`:''}</td><td>${dth(p.data)}</td><td>${esc(c.fantasia||c.nome||'Cliente')}</td><td>${esc(p.status||'')}</td><td class="r num">${qtdBRc(cxPed(p))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido no período</b>Ajuste as datas ou a situação.</div>';
+      const escolhidos=peds.filter(p=>sel.has(p.id)),itens=somarCompra(escolhidos),tc=itens.filter(i=>i.grupo==='caixas').reduce((s,i)=>s+i.qtd,0);
+      $('#cpcont').textContent=sel.size+' pedido(s) selecionado(s)';$('#cpgerar').disabled=!itens.length;
+      $('#cpresumo').innerHTML=itens.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="font-size:16px">Resumo da ordem</h3><b style="font-size:18px">${qtdBRc(tc)} caixas de pão</b></div>${GRUPOS_COMPRA.map(([g,tit,un])=>{const l2=itens.filter(i=>i.grupo===g);return l2.length?`<h4 style="margin:12px 0 6px">${tit}</h4><table class="t"><tbody>${l2.map(i=>`<tr><td>${esc(i.codigo)}</td><td>${esc(i.nome)}</td><td class="r num"><b>${qtdBRc(i.qtd)}</b> ${un==='cx'?'cx':'un'}</td></tr>`).join('')}</tbody></table>`:''}).join('')}`:'<div class="empty"><b>Selecione os pedidos</b>O resumo aparece aqui.</div>'};
+    ['#cpde','#cpate','#cpst','#cpsem'].forEach(k=>$(k).onchange=render);$('#cpbusca').oninput=render;
+    $('#cplista').onchange=e=>{const c=e.target.closest('[data-ped]');if(!c)return;c.checked?sel.add(c.dataset.ped):sel.delete(c.dataset.ped);render()};
+    $('#cptodos').onclick=()=>{visiveis().forEach(p=>sel.add(p.id));render()};$('#cplimpar').onclick=()=>{sel.clear();render()};
+    let idOC=crypto.randomUUID(),enviando=false;
+    $('#cpgerar').onclick=async()=>{if(enviando)return;const escolhidos=peds.filter(p=>sel.has(p.id)),itens=somarCompra(escolhidos);if(!itens.length)return;
+      const fs=$('#cpforn'),fo=fs.selectedOptions[0];enviando=true;$('#cpgerar').disabled=true;$('#cpgerar').textContent='Gerando…';
+      try{const o=await api('compraSalvar',{id:idOC,pedidos:[...sel],itens,fornecedorId:fs.value,fornecedor:fo?fo.textContent.replace(/ \(principal\)$/,''):'',entrega:$('#cpent').value,obs:$('#cpobs').value.trim()});
+        idOC=crypto.randomUUID();
+        const m=modal(`<header><h3>Ordem de compra Nº ${String(o.numero).padStart(4,'0')} gerada</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:12px"><p><b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s) · ${o.pedidos.length} pedido(s) · ${esc(o.fornecedor)}</p>${botoesCompraPdf(o)}</div>`);
+        m.onclick=e=>{const b=e.target.closest('[data-cpdf]');if(b)compraPdfAcao(o,b.dataset.cpdf)};
+        OCS.unshift(o);o.pedidos.forEach(p=>{(naOC[p.id]=naOC[p.id]||[]).push(o.numero)});sel.clear();render();
+      }catch(e){falha(e)}finally{enviando=false;$('#cpgerar').textContent='Gerar ordem de compra';render()}};
+    render();
+  };
+  $('#cpnova').onclick=nova;$('#cphist').onclick=hist;nova();
 }
 
 /* ---- Catálogo PDF ---- */
