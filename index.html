@@ -1137,6 +1137,7 @@ function somarCompra(pedidos){const m=new Map();
   pedidos.forEach(p=>(p.itens||[]).forEach(i=>{const q=+i.qtd||0;if(q<=0)return;const k=i.produtoId?String(i.produtoId):'n:'+norm(i.nome);const a=m.get(k);if(a)a.qtd+=q;else m.set(k,{produtoId:String(i.produtoId||''),codigo:i.codigo||'',nome:i.nome||'',unidade:i.unidade||'',grupo:grupoCompra(i),qtd:q})}));
   const ord=i=>[GRUPOS_COMPRA.findIndex(g=>g[0]===i.grupo),ORDEM_CAT.indexOf(categoriaAuto(i.nome)),norm(i.nome)];
   return [...m.values()].map(i=>({...i,qtd:Math.round(i.qtd*1000)/1000})).sort((a,b)=>{const x=ord(a),y=ord(b);return x[0]-y[0]||x[1]-y[1]||x[2].localeCompare(y[2])})}
+const pedidoParaCompra=p=>!p.romaneioId&&!p.entregueEm&&!/entregue|finalizado|enviado ao bling|em rota|cancel/i.test(p.status||'');
 const qtdBRc=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
 async function pdfCompra(o){
   await cdnPDF();const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,X=10,Rr=W-10;
@@ -1187,15 +1188,16 @@ async function vCompras(){
     let peds=[],clis=[],forn={principal:'',lista:[]};
     try{[peds,clis]=await Promise.all([api('listarPedidos',{},true),api('listarClientes',{},true).catch(()=>[])]);await carregarOCs();forn=await api('comprasFornecedores',{},true).catch(()=>forn)}catch(e){$('#cpcorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
     const cmap={};(clis||[]).forEach(c=>cmap[c.id]=c);const naOC={};OCS.forEach(o=>o.pedidos.forEach(p=>{(naOC[p.id]=naOC[p.id]||[]).push(o.numero)}));
-    const hoje=new Date(),ini=new Date(hoje.getTime()-6*864e5),iso=x=>x.toLocaleDateString('sv-SE');
+    const hoje=new Date(),iso=x=>x.toLocaleDateString('sv-SE');
     const amanha=new Date(hoje.getTime()+864e5);
     const sel=new Set();
     $('#cpcorpo').innerHTML=`<div class="card" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-        <div class="field"><label for="cpde">De</label><input class="inp" type="date" id="cpde" value="${iso(ini)}"></div>
-        <div class="field"><label for="cpate">Até</label><input class="inp" type="date" id="cpate" value="${iso(hoje)}"></div>
-        <div class="field"><label for="cpst">Situação</label><select class="inp" id="cpst"><option value="ativos">Em aberto e em separação</option><option value="todos">Todos (menos cancelados)</option></select></div>
-        <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cpsem" checked> Esconder pedidos já incluídos em ordem</label>
-        <input class="inp" id="cpbusca" placeholder="Buscar cliente ou nº" style="max-width:220px"></div>
+        <div class="field" style="flex:1;min-width:200px"><label for="cpbusca">Nome do cliente ou nº do pedido</label><input class="inp" id="cpbusca" placeholder="Digite para filtrar"></div>
+        <div class="field"><label for="cpde">Data de</label><input class="inp" type="date" id="cpde"></div>
+        <div class="field"><label for="cpate">Data até</label><input class="inp" type="date" id="cpate"></div>
+        <button class="btn sm o" id="cplimpaf" type="button">Limpar filtros</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:14px;width:100%"><input type="checkbox" id="cpsem" checked> Esconder pedidos já incluídos em outra ordem de compra</label>
+        <p style="margin:0;font-size:13px;color:var(--muted);width:100%">Aparecem só os pedidos <b>não entregues e ainda sem romaneio</b>.</p></div>
       <div class="card" style="padding:0;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px;flex-wrap:wrap"><b id="cpcont">0 selecionados</b><div style="display:flex;gap:8px"><button class="btn sm o" id="cptodos">Selecionar todos</button><button class="btn sm o" id="cplimpar">Limpar</button></div></div><div class="scroll" id="cplista"></div></div>
       <div class="card" style="padding:14px;margin-top:10px" id="cpresumo"></div>
       <div class="card" style="padding:14px;margin-top:10px;display:flex;flex-direction:column;gap:12px">
@@ -1203,16 +1205,16 @@ async function vCompras(){
         <div class="field"><label for="cpent">Entrega desejada</label><input class="inp" type="date" id="cpent" value="${iso(amanha)}"></div></div>
         <div class="field"><label for="cpobs">Observações para o fornecedor</label><textarea class="inp" id="cpobs" rows="2" maxlength="1000"></textarea></div>
         <div style="text-align:right"><button class="btn g" id="cpgerar" disabled>Gerar ordem de compra</button></div></div>`;
-    const ativos=p=>!/cancel/i.test(p.status||'')&&($('#cpst').value==='todos'||/recebido|separa|aberto|enviado/i.test(p.status||''));
+    const ativos=pedidoParaCompra;
     const visiveis=()=>{const de=$('#cpde').value,ate=$('#cpate').value,q=norm($('#cpbusca').value),sem=$('#cpsem').checked;
       return peds.filter(p=>{const dia=String(p.data).slice(0,10),c=cmap[p.clienteId]||{};return (!de||dia>=de)&&(!ate||dia<=ate)&&ativos(p)&&(!sem||!naOC[p.id]||sel.has(p.id))&&(!q||norm((c.fantasia||'')+' '+(c.nome||'')+' '+p.numero).includes(q))})};
     const cxPed=p=>(p.itens||[]).filter(i=>grupoCompra(i)==='caixas').reduce((s,i)=>s+(+i.qtd||0),0);
     const render=()=>{const l=visiveis();
-      $('#cplista').innerHTML=l.length?`<table class="t"><thead><tr><th></th><th>Pedido</th><th>Data</th><th>Cliente</th><th>Situação</th><th class="r">Caixas de pão</th></tr></thead><tbody>${l.map(p=>{const c=cmap[p.clienteId]||{};return `<tr><td><input type="checkbox" data-ped="${esc(p.id)}"${sel.has(p.id)?' checked':''} aria-label="Selecionar pedido ${esc(p.numero)}"></td><td><b>${esc(p.numero)}</b>${naOC[p.id]?`<div style="font-size:11px;color:var(--muted)">já na ordem ${naOC[p.id].map(n=>String(n).padStart(4,'0')).join(', ')}</div>`:''}</td><td>${dth(p.data)}</td><td>${esc(c.fantasia||c.nome||'Cliente')}</td><td>${esc(p.status||'')}</td><td class="r num">${qtdBRc(cxPed(p))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido no período</b>Ajuste as datas ou a situação.</div>';
+      $('#cplista').innerHTML=l.length?`<table class="t"><thead><tr><th></th><th>Pedido</th><th>Data</th><th>Cliente</th><th>Situação</th><th class="r">Caixas de pão</th></tr></thead><tbody>${l.map(p=>{const c=cmap[p.clienteId]||{};return `<tr><td><input type="checkbox" data-ped="${esc(p.id)}"${sel.has(p.id)?' checked':''} aria-label="Selecionar pedido ${esc(p.numero)}"></td><td><b>${esc(p.numero)}</b>${naOC[p.id]?`<div style="font-size:11px;color:var(--muted)">já na ordem ${naOC[p.id].map(n=>String(n).padStart(4,'0')).join(', ')}</div>`:''}</td><td>${dth(p.data)}</td><td>${esc(c.fantasia||c.nome||'Cliente')}</td><td>${esc(p.status||'')}</td><td class="r num">${qtdBRc(cxPed(p))}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty"><b>Nenhum pedido pendente</b>Só aparecem pedidos não entregues e sem romaneio. Ajuste o nome ou as datas.</div>';
       const escolhidos=peds.filter(p=>sel.has(p.id)),itens=somarCompra(escolhidos),tc=itens.filter(i=>i.grupo==='caixas').reduce((s,i)=>s+i.qtd,0);
       $('#cpcont').textContent=sel.size+' pedido(s) selecionado(s)';$('#cpgerar').disabled=!itens.length;
       $('#cpresumo').innerHTML=itens.length?`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="font-size:16px">Resumo da ordem</h3><b style="font-size:18px">${qtdBRc(tc)} caixas de pão</b></div>${GRUPOS_COMPRA.map(([g,tit,un])=>{const l2=itens.filter(i=>i.grupo===g);return l2.length?`<h4 style="margin:12px 0 6px">${tit}</h4><table class="t"><tbody>${l2.map(i=>`<tr><td>${esc(i.codigo)}</td><td>${esc(i.nome)}</td><td class="r num"><b>${qtdBRc(i.qtd)}</b> ${un==='cx'?'cx':'un'}</td></tr>`).join('')}</tbody></table>`:''}).join('')}`:'<div class="empty"><b>Selecione os pedidos</b>O resumo aparece aqui.</div>'};
-    ['#cpde','#cpate','#cpst','#cpsem'].forEach(k=>$(k).onchange=render);$('#cpbusca').oninput=render;
+    ['#cpde','#cpate','#cpsem'].forEach(k=>$(k).onchange=render);$('#cplimpaf').onclick=()=>{$('#cpbusca').value='';$('#cpde').value='';$('#cpate').value='';render()};$('#cpbusca').oninput=render;
     $('#cplista').onchange=e=>{const c=e.target.closest('[data-ped]');if(!c)return;c.checked?sel.add(c.dataset.ped):sel.delete(c.dataset.ped);render()};
     $('#cptodos').onclick=()=>{visiveis().forEach(p=>sel.add(p.id));render()};$('#cplimpar').onclick=()=>{sel.clear();render()};
     let idOC=crypto.randomUUID(),enviando=false;
