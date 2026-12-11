@@ -180,6 +180,18 @@ tr.sel td{background:#f4f7ff}
 .kpi.hl .l,.kpi.hl .s{color:#d6e2ff}.kpi.hl .v{color:#fff}
 .kpi.hy{background:var(--yellow);border-color:var(--yellow)}
 .kpi.hy .l,.kpi.hy .s{color:#5b4600}.kpi.hy .v{color:var(--yellow-ink)}
+.an-nav{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:4;background:var(--bg2,#f6f8fd);padding:8px 0;margin:6px 0}
+.an-nav a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;text-decoration:none;color:var(--bar)}
+.an-sec{margin-top:22px;scroll-margin-top:60px}.an-sec>h2{font-size:19px;margin:0 0 10px}
+.an-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.an-lista li{padding:10px 12px 10px 38px;border-radius:10px;position:relative;font-size:14px;line-height:1.45}
+.an-lista li:before{position:absolute;left:12px;top:9px;font-weight:700}
+.an-al li{background:#fff1f1;border:1px solid #f6c7c7}.an-al li:before{content:'!';color:var(--red);left:16px}
+.an-di li{background:#eef4ff;border:1px solid #c5d7fc}.an-di li:before{content:'✓';color:var(--blue)}
+.an-d{font-size:12px;font-weight:700}.an-d.up{color:#15803d}.an-d.dn{color:var(--red)}
+.an-abc{display:inline-block;min-width:22px;text-align:center;border-radius:6px;font-weight:700;font-size:12px;padding:1px 6px;color:#fff}.an-abc.A{background:#16a34a}.an-abc.B{background:#d97706}.an-abc.C{background:#64748b}
+.an-metas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .charts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
 .chartcard{padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .chartcard h3{font-size:15px}
@@ -984,7 +996,7 @@ function iniciarPainel(){
   setTimeout(preCarregar,0);
   const MOT=ME.papel==='motorista',OPR=OPER();
   const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
-    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
+    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['analises','Análises',ICON.dash],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
   <div class="adm"><aside class="side" id="side"><div class="top"><img src="${LOGO}" alt="Damião Burguer Shop"><div class="who"><b>${esc(ME.nome)}</b>${esc(ME.papelNome)}</div></div>
@@ -1004,7 +1016,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',compras:'Compras',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,compras:vCompras,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',compras:'Compras',analises:'Análises',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,compras:vCompras,analises:vAnalises,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1248,6 +1260,131 @@ async function vCompras(){
   };
   $('#cpnova').onclick=()=>nova();$('#cphist').onclick=hist;nova();
 }
+/* ===================== ANÁLISES (11/12/2026) — Master e Administrador ===================== */
+let AN_CHARTS=[];
+function anPeriodo(tipo,x){
+  const hoje=new Date(),iso=d=>d.toLocaleDateString('sv-SE'),add=(d,n)=>{const z=new Date(d);z.setDate(z.getDate()+n);return z};
+  const ini=d=>new Date(d.getFullYear(),d.getMonth(),1),fim=d=>new Date(d.getFullYear(),d.getMonth()+1,0);
+  const dias=n=>({de:iso(add(hoje,-(n-1))),ate:iso(hoje)});
+  if(tipo==='mes'){const de=ini(hoje),a=new Date(hoje.getFullYear(),hoje.getMonth()-1,1),b=new Date(a.getFullYear(),a.getMonth(),Math.min(hoje.getDate(),fim(a).getDate()));return {de:iso(de),ate:iso(hoje),cde:iso(a),cate:iso(b),nome:'Mês atual (até hoje) × mesmo período do mês anterior'}}
+  if(tipo==='mesant'){const a=new Date(hoje.getFullYear(),hoje.getMonth()-1,1),b=new Date(hoje.getFullYear(),hoje.getMonth()-2,1);return {de:iso(a),ate:iso(fim(a)),cde:iso(b),cate:iso(fim(b)),nome:'Mês anterior × o mês antes dele'}}
+  if(/^d\d+$/.test(tipo)){const n=+tipo.slice(1);return {...dias(n),nome:'Últimos '+n+' dias × os '+n+' dias anteriores'}}
+  if(tipo==='m6'){const a=new Date(hoje.getFullYear(),hoje.getMonth()-5,1);return {de:iso(a),ate:iso(hoje),nome:'Últimos 6 meses × os 6 meses anteriores'}}
+  if(tipo==='ano'){const a=new Date(hoje.getFullYear()-1,hoje.getMonth(),hoje.getDate()+1);return {de:iso(a),ate:iso(hoje),nome:'Último ano × o ano anterior'}}
+  if(tipo==='mesames'){const [ya,ma]=x.a.split('-').map(Number),[yb,mb]=x.b.split('-').map(Number),A=new Date(ya,ma-1,1),B=new Date(yb,mb-1,1);return {de:iso(A),ate:iso(fim(A)),cde:iso(B),cate:iso(fim(B)),nome:'Mês '+x.a.split('-').reverse().join('/')+' × '+x.b.split('-').reverse().join('/')}}
+  if(tipo==='pers')return {de:x.de,ate:x.ate,cde:x.cde||undefined,cate:x.cate||undefined,nome:'Período personalizado'};
+}
+const anDelta=(a,b,inv)=>{if(b==null||!+b)return '';const p=(a-b)/Math.abs(b)*100,bom=inv?p<=0:p>=0;return `<span class="an-d ${bom?'up':'dn'}">${p>=0?'▲':'▼'} ${Math.abs(p).toFixed(0)}%</span>`};
+const anPct=v=>v==null?'—':(+v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const anNum=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+const anWhats=(tel,txt)=>{let t=String(tel||'').replace(/\D/g,'');if(!t)return '';if(!t.startsWith('55'))t='55'+t;return `<a href="https://wa.me/${t}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>`};
+async function vAnalises(){
+  const mesAtual=new Date().toLocaleDateString('sv-SE').slice(0,7),mesAnt=(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.toLocaleDateString('sv-SE').slice(0,7)})();
+  M().innerHTML=`<div class="ph"><div><h1>Análises</h1><p>Vendas, margens, clientes, vendedores, despesas e financiamentos, com alertas, dicas e metas. Despesas e contas vêm do Bling.</p></div>
+    <div class="toolbar"><button class="btn o sm" id="ansync">Atualizar dados do Bling</button><button class="btn o sm" id="anprint">Imprimir</button></div></div>
+    <div class="card" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field"><label for="antipo">Período</label><select class="inp" id="antipo">
+        <option value="mes">Mês atual</option><option value="mesant">Mês anterior</option><option value="d30">Últimos 30 dias</option><option value="d60">Últimos 60 dias</option><option value="d90">Últimos 90 dias</option><option value="d120">Últimos 120 dias</option><option value="m6">Últimos 6 meses</option><option value="ano">Último ano</option><option value="mesames">Comparar um mês com outro</option><option value="pers">Personalizado</option></select></div>
+      <span id="anmm" hidden style="display:contents"><div class="field"><label for="anma">Mês</label><input class="inp" type="month" id="anma" value="${mesAtual}"></div><div class="field"><label for="anmb">Comparar com</label><input class="inp" type="month" id="anmb" value="${mesAnt}"></div></span>
+      <span id="anpp" hidden style="display:contents"><div class="field"><label for="ande">De</label><input class="inp" type="date" id="ande"></div><div class="field"><label for="anate">Até</label><input class="inp" type="date" id="anate"></div><div class="field"><label for="ancde">Comparar de (opcional)</label><input class="inp" type="date" id="ancde"></div><div class="field"><label for="ancate">até</label><input class="inp" type="date" id="ancate"></div></span>
+      <button class="btn" id="anir">Analisar</button></div>
+    <div id="anbody" style="margin-top:12px"><div class="empty"><b>Carregando a análise…</b></div></div>`;
+  const tipo=$('#antipo');
+  const mostra=()=>{$('#anmm').hidden=tipo.value!=='mesames';$('#anpp').hidden=tipo.value!=='pers';$('#anmm').style.display=tipo.value==='mesames'?'contents':'none';$('#anpp').style.display=tipo.value==='pers'?'contents':'none'};
+  tipo.onchange=()=>{mostra();if(!/mesames|pers/.test(tipo.value))rodar()};mostra();
+  $('#anir').onclick=()=>rodar();$('#anprint').onclick=()=>window.print();
+  $('#ansync').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Atualizando… (até 5 min)';try{const r=await api('analiseSincronizar',{});toast(`Bling atualizado: ${r.titulos} títulos${r.semDetalhe?`, ${r.semDetalhe} ainda sem categoria (o restante entra nos próximos minutos)`:''}.`);rodar()}catch(x){falha(x)}finally{b.disabled=false;b.textContent='Atualizar dados do Bling'}};
+  let nav=0;
+  async function rodar(){
+    let p;
+    if(tipo.value==='mesames'){if(!$('#anma').value||!$('#anmb').value)return toast('Escolha os dois meses.');p=anPeriodo('mesames',{a:$('#anma').value,b:$('#anmb').value})}
+    else if(tipo.value==='pers'){if(!$('#ande').value||!$('#anate').value)return toast('Escolha as datas De e Até.');p=anPeriodo('pers',{de:$('#ande').value,ate:$('#anate').value,cde:$('#ancde').value,cate:$('#ancate').value})}
+    else p=anPeriodo(tipo.value);
+    const n=++nav;$('#anbody').innerHTML='<div class="empty"><b>Calculando…</b>Juntando vendas, produtos, clientes e contas do Bling.</div>';
+    try{const d=await apiRede('analise',{de:p.de,ate:p.ate,cde:p.cde,cate:p.cate},true);if(n===nav)desenhar(d,p.nome)}catch(e){if(n===nav)$('#anbody').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}
+  }
+  function desenhar(d,nome){
+    AN_CHARTS.forEach(c=>{try{c.destroy()}catch(e){}});AN_CHARTS=[];
+    const A=d.atual,B=d.anterior,br=s=>brData(s),cl=d.clientes,f=d.financeiro;
+    const kpi=(l,v,s,cls='')=>`<div class="kpi ${cls}"><span class="l">${l}</span><span class="v num">${v}</span><span class="s">${s}</span></div>`;
+    const sync=d.sync.em?`Bling atualizado ${dth(d.sync.em)}${d.sync.pendentes?` · ${d.sync.pendentes} contas ainda sem categoria`:''}`:'Contas do Bling ainda não carregadas: clique em “Atualizar dados do Bling” (a primeira carga leva alguns minutos).';
+    const tab=(cab,linhas,vazio='Nada no período.')=>linhas.length?`<div class="scroll"><table class="t"><thead><tr>${cab.map(c=>`<th${/^r:/.test(c)?' class="r"':''}>${c.replace(/^r:/,'')}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`:`<div class="empty" style="padding:14px"><b>${vazio}</b></div>`;
+    const totFin=f.compromissos.reduce((s,c)=>s+c.mensal,0);
+    const prods=d.produtos,comMargem=prods.filter(p=>p.margemPct!=null);
+    const estoqueBox='<div id="anest"><div class="empty" style="padding:14px"><b>Carregando o estoque do Bling…</b></div></div>';
+    $('#anbody').innerHTML=`<div style="font-size:13px;color:var(--muted)"><b>${esc(nome)}</b> · ${br(d.periodo.de)} a ${br(d.periodo.ate)} (${d.periodo.dias} dias) comparado com ${br(d.comparacao.de)} a ${br(d.comparacao.ate)} · ${sync}</div>
+    <nav class="an-nav" aria-label="Seções da análise">${[['anres','Resumo'],['anven','Vendas'],['anpro','Produtos'],['ancli','Clientes'],['anvdd','Vendedores'],['andes','Despesas'],['anfin','Financiamentos'],['anatr','Atrasos'],['anestq','Estoque e perdas'],['anmet','Metas']].map(([i,t])=>`<a href="#${i}" data-ir="${i}">${t}</a>`).join('')}</nav>
+    <section class="an-sec" id="anres"><h2>Resumo</h2><div class="kpis">
+      ${kpi('Faturamento',R$(A.faturamento),anDelta(A.faturamento,B.faturamento)+' antes '+R$(B.faturamento),'hl')}
+      ${kpi('Lucro bruto estimado',R$(A.lucroBruto),`Margem ${anPct(A.margemPct)} · custo em ${anPct(A.cobertura)} das vendas`,'hy')}
+      ${kpi('Pedidos',A.pedidos,anDelta(A.pedidos,B.pedidos)+' antes '+B.pedidos)}
+      ${kpi('Ticket médio',R$(A.ticket),anDelta(A.ticket,B.ticket)+' antes '+R$(B.ticket))}
+      ${kpi('Clientes comprando',A.clientes,anDelta(A.clientes,B.clientes)+' antes '+B.clientes+' · '+cl.cadastrados+' cadastrados')}
+      ${kpi('Despesas (Bling)',R$(A.despesas),anDelta(A.despesas,B.despesas,true)+' antes '+R$(B.despesas))}
+      ${kpi('A receber vencido',R$(f.totalAtrasado),f.atrasados.length+' título(s) atrasados')}
+      ${kpi('Próximos 30 dias',R$(f.aReceber30-f.aPagar30),`Entra ${R$(f.aReceber30)} · sai ${R$(f.aPagar30)}`)}
+    </div>
+    <div class="charts" style="margin-top:12px"><div class="card" style="padding:16px"><h3 style="font-size:15px;margin:0 0 10px">Alertas</h3>${d.alertas.length?`<ul class="an-lista an-al">${d.alertas.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<div class="empty" style="padding:10px"><b>Nenhum alerta no período 👍</b></div>'}</div>
+      <div class="card" style="padding:16px"><h3 style="font-size:15px;margin:0 0 10px">Dicas para melhorar</h3><ul class="an-lista an-di">${d.dicas.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div></div></section>
+    <section class="an-sec" id="anven"><h2>Vendas</h2>
+      <div class="charts"><div class="card chartcard"><h3>Vendas por dia</h3><div class="cv"><canvas id="anc1"></canvas></div></div><div class="card chartcard"><h3>Média por dia da semana</h3><div class="cv"><canvas id="anc2"></canvas></div></div></div>
+      <div class="charts" style="margin-top:12px"><div class="card chartcard"><h3>Faturamento por mês</h3><div class="cv"><canvas id="anc3"></canvas></div></div><div class="card chartcard"><h3>Melhores dias do período</h3>${tab(['Dia','r:Vendido'],d.topDias.map(x=>`<tr><td>${br(x.dia)} · ${new Date(x.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'})}</td><td class="r num">${R$(x.valor)}</td></tr>`))}
+        <div style="font-size:13px;color:var(--muted)">Canais: ${Object.entries(A.canais||{}).map(([k,v])=>`${k} ${R$(v)} (${anPct(v/A.faturamento*100)})`).join(' · ')}</div></div></div></section>
+    <section class="an-sec" id="anpro"><h2>Produtos e curva ABC</h2>
+      <div class="kpis">${['A','B','C'].map(k=>kpi('Curva '+k,d.abc[k].n+' produtos',R$(d.abc[k].receita)+' · '+anPct(A.faturamento?d.abc[k].receita/A.faturamento*100:0)+' do faturamento',k==='A'?'hl':'')).join('')}${kpi('Custo das mercadorias',R$(A.cmv),'Custo dos produtos vendidos (com custo cadastrado)')}</div>
+      <div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><label for="anord"><b>Mostrar</b></label><select class="inp" id="anord" style="max-width:300px"><option value="receita">O que mais vendemos (R$)</option><option value="qtd">O que mais vendemos (quantidade)</option><option value="margem">Quem mais deu lucro (R$)</option><option value="mpct">Melhores margens (%)</option><option value="mpctb">Menores margens (%)</option><option value="cresc">Mais cresceram</option><option value="queda">Mais caíram</option></select></div><div id="anprod"></div></div></section>
+    <section class="an-sec" id="ancli"><h2>Clientes</h2>
+      <div class="kpis">${kpi('Novos clientes',cl.novos.length,'Primeira compra no período')}${kpi('Pararam de comprar',cl.pararam.length,'Compravam nos 90 dias anteriores')}${kpi('Em potencial',cl.nuncaCompraram.length+cl.pendentes.length,cl.nuncaCompraram.length+' aprovados sem compra · '+cl.pendentes.length+' aguardando aprovação')}${kpi('Desativados',cl.desativados.length,'Cadastro bloqueado')}</div>
+      <div class="card" style="padding:14px;margin-top:12px"><h3 style="font-size:15px;margin:0 0 8px">Melhores clientes</h3>${tab(['Cliente','Cidade','r:Pedidos','r:Comprou','r:Antes','Última'],cl.melhores.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.cidade)}</td><td class="r num">${c.pedidos}</td><td class="r num">${R$(c.faturamento)}</td><td class="r num">${R$(c.anterior)} ${anDelta(c.faturamento,c.anterior)}</td><td>${br(c.ultima)}</td></tr>`))}</div>
+      <div class="charts" style="margin-top:12px"><div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Pararam de comprar — recuperar</h3>${tab(['Cliente','Última compra','r:Média/mês',''],cl.pararam.map(c=>`<tr><td>${esc(c.nome)}<div style="font-size:12px;color:var(--muted)">${esc(c.cidade)}</div></td><td>${br(c.ultima)}</td><td class="r num">${R$(c.mediaMensal)}</td><td>${anWhats(c.telefone,'Olá! Aqui é da Damião Pães. Sentimos sua falta — posso te mandar a tabela da semana?')}</td></tr>`),'Ninguém parou de comprar 👍')}</div>
+        <div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Compraram menos que antes</h3>${tab(['Cliente','r:Agora','r:Antes'],cl.emQueda.map(c=>`<tr><td>${esc(c.nome)}</td><td class="r num">${R$(c.atual)}</td><td class="r num">${R$(c.anterior)}</td></tr>`),'Nenhuma queda relevante.')}</div></div>
+      <div class="charts" style="margin-top:12px"><div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Novos clientes</h3>${tab(['Cliente','Cidade','1ª compra','r:Comprou'],cl.novos.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.cidade)}</td><td>${br(c.primeira)}</td><td class="r num">${R$(c.faturamento)}</td></tr>`))}</div>
+        <div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Em potencial (cadastrados que nunca compraram)</h3>${tab(['Cliente','Cidade','Cadastro',''],cl.pendentes.map(c=>`<tr><td>${esc(c.nome)} <span class="an-d dn">aguardando aprovação</span></td><td>${esc(c.cidade)}</td><td>${br(c.criado)}</td><td></td></tr>`).concat(cl.nuncaCompraram.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.cidade)}</td><td>${br(c.criado)}</td><td>${anWhats(c.telefone,'Olá! Aqui é da Damião Pães. Seu cadastro já está liberado — quer receber a tabela e uma amostra?')}</td></tr>`)))}</div></div>
+      ${cl.desativados.length?`<div class="card" style="padding:14px;margin-top:12px"><h3 style="font-size:15px;margin:0 0 8px">Desativados</h3>${tab(['Cliente','Cidade','Última compra'],cl.desativados.map(c=>`<tr><td>${esc(c.nome)}</td><td>${esc(c.cidade)}</td><td>${br(c.ultima)||'—'}</td></tr>`))}</div>`:''}</section>
+    <section class="an-sec" id="anvdd"><h2>Vendedores</h2><div class="charts"><div class="card chartcard"><h3>Faturamento por vendedor</h3><div class="cv"><canvas id="anc4"></canvas></div></div>
+      <div class="card" style="padding:14px">${tab(['Vendedor','r:Faturamento','r:Pedidos','r:Clientes','r:Ticket'],d.vendedores.map(v=>`<tr><td>${esc(v.nome)}</td><td class="r num">${R$(v.faturamento)} ${anDelta(v.faturamento,v.anterior)}</td><td class="r num">${v.pedidos}</td><td class="r num">${v.clientes}</td><td class="r num">${R$(v.ticket)}</td></tr>`))}</div></div></section>
+    <section class="an-sec" id="andes"><h2>Despesas (contas a pagar do Bling)</h2>
+      <div class="kpis">${kpi('Total no período',R$(d.despesas.total),anDelta(d.despesas.total,B.despesas,true)+' antes '+R$(B.despesas))}${kpi('Ainda em aberto',R$(d.despesas.aberto),'Vencem no período e não foram baixadas')}${kpi('Despesas ÷ faturamento',anPct(A.faturamento?d.despesas.total/A.faturamento*100:0),'Quanto de cada R$ 100 vendidos saiu')}${kpi('Contas a pagar vencidas',R$(f.pagarVencido),'Se já pagou, dê baixa no Bling')}</div>
+      <div class="charts" style="margin-top:12px"><div class="card chartcard"><h3>Para onde foi o dinheiro</h3><div class="cv"><canvas id="anc5"></canvas></div></div>
+        <div class="card" style="padding:14px">${tab(['Grupo','r:Agora','r:Antes','r:Média 3 períodos'],d.despesas.grupos.map(g=>`<tr><td>${esc(g.grupo)}</td><td class="r num">${R$(g.atual)} ${anDelta(g.atual,g.media||g.anterior,true)}</td><td class="r num">${R$(g.anterior)}</td><td class="r num">${R$(g.media)}</td></tr>`),'Sem despesas no Bling neste período.')}</div></div>
+      <div class="charts" style="margin-top:12px"><div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Maiores fornecedores / favorecidos</h3>${tab(['Favorecido','r:Valor'],d.despesas.contatos.map(c=>`<tr><td>${esc(c.nome)}</td><td class="r num">${R$(c.valor)}</td></tr>`))}</div>
+        <div class="card" style="padding:14px"><h3 style="font-size:15px;margin:0 0 8px">Por categoria do Bling</h3>${tab(['Categoria','r:Valor'],d.despesas.categorias.map(c=>`<tr><td>${esc(c.nome)}</td><td class="r num">${R$(c.valor)}</td></tr>`))}</div></div>
+      <p style="font-size:12.5px;color:var(--muted)">Os grupos (combustível, pedágio, alimentação…) são reconhecidos pela categoria, pelo histórico e pelo favorecido da conta no Bling. Para ficar mais preciso, use sempre uma categoria ao lançar a conta.</p></section>
+    <section class="an-sec" id="anfin"><h2>Financiamentos, empréstimos e parcelamentos</h2>
+      <div class="kpis">${kpi('Comprometido por mês',R$(totFin),anPct(d.fatMensal?totFin/d.fatMensal*100:0)+' do faturamento médio mensal ('+R$(d.fatMensal)+')','hl')}${kpi('Saldo devedor',R$(f.compromissos.reduce((s,c)=>s+c.restante,0)),f.compromissos.length+' compromisso(s) em aberto')}${kpi('Último a acabar',f.compromissos.length?br(f.compromissos.map(c=>c.ultima).sort().pop()):'—','Depois disso, sobram '+R$(totFin)+'/mês no caixa')}</div>
+      <div class="card" style="padding:14px;margin-top:12px">${tab(['Credor','Tipo','r:Parcela','Frequência','r:Faltam','Termina','r:Saldo','r:Libera por mês'],f.compromissos.map(c=>`<tr><td>${esc(c.nome)}${c.categoria?`<div style="font-size:12px;color:var(--muted)">${esc(c.categoria)}</div>`:''}</td><td>${esc(c.tipo)}</td><td class="r num">${R$(c.valorParcela)}</td><td>${esc(c.periodicidade)}</td><td class="r num">${c.parcelas}${c.vencidas?` <span class="an-d dn">${c.vencidas} vencida(s)</span>`:''}</td><td>${br(c.ultima)} <span style="font-size:12px;color:var(--muted)">(${anNum(c.mesesRestantes)} meses)</span></td><td class="r num">${R$(c.restante)}</td><td class="r num"><b>${R$(c.mensal)}</b><div style="font-size:12px;color:var(--muted)">${anPct(c.pctFaturamento)} do faturamento</div></td></tr>`),'Nenhum financiamento ou parcelamento em aberto no Bling.')}
+      <p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Reconhecidos pela categoria/histórico (empréstimo, financiamento, consórcio…) e por contas que se repetem com o mesmo valor para o mesmo favorecido. “Libera por mês” é o que sobra no caixa quando o compromisso acabar.</p></div></section>
+    <section class="an-sec" id="anatr"><h2>Atrasos</h2><div class="card" style="padding:14px">${tab(['Cliente','Venceu','r:Dias','r:Valor',''],f.atrasados.map(t=>`<tr><td>${esc(t.nome)}</td><td>${br(t.vencimento)}</td><td class="r num">${t.dias}</td><td class="r num">${R$(t.valor)}</td><td>${anWhats(t.telefone,'Olá! Aqui é da Damião Pães. Consta em aberto o valor de '+R$(t.valor)+' com vencimento em '+br(t.vencimento)+'. Posso te mandar o PIX?')}</td></tr>`),'Nenhum título vencido 👍')}</div></section>
+    <section class="an-sec" id="anestq"><h2>Estoque e perdas</h2>${estoqueBox}
+      <div class="card" style="padding:14px;margin-top:12px"><h3 style="font-size:15px;margin:0 0 8px">Perdas e saídas de estoque no período</h3>${tab(['Data','Produto','r:Qtd','r:Valor (custo)','Motivo','Depósito'],d.perdas.map(x=>`<tr><td>${br(x.dia)}</td><td>${esc(x.produto)}</td><td class="r num">${anNum(x.qtd)}</td><td class="r num">${x.semCusto?'sem custo':R$(x.valor)}</td><td>${esc(x.motivo)}</td><td>${esc(x.deposito)}</td></tr>`),'Nenhuma perda lançada no período.')}
+      ${d.perdas.length?`<p style="margin:8px 0 0"><b>Total perdido: ${R$(d.perdas.reduce((s,x)=>s+x.valor,0))}</b> (${anPct(A.faturamento?d.perdas.reduce((s,x)=>s+x.valor,0)/A.faturamento*100:0)} do faturamento)</p>`:''}</div></section>
+    <section class="an-sec" id="anmet"><h2>Metas sugeridas</h2><div class="an-metas">${d.metas.map(m=>`<div class="kpi"><span class="l">${esc(m.titulo)}</span><span class="v num">${/clientes/i.test(m.titulo)?m.valor:/inadimpl/i.test(m.titulo)?'R$ 0':R$(m.valor)}</span><span class="s">${esc(m.texto)}</span></div>`).join('')}</div></section>`;
+    $('#anbody').querySelector('.an-nav').onclick=e=>{const a=e.target.closest('[data-ir]');if(!a)return;e.preventDefault();document.getElementById(a.dataset.ir).scrollIntoView({behavior:'smooth'})};
+    // produtos
+    const ordens={receita:(a,b)=>b.receita-a.receita,qtd:(a,b)=>b.qtd-a.qtd,margem:(a,b)=>(b.margem??-1e9)-(a.margem??-1e9),mpct:(a,b)=>(b.margemPct??-1e9)-(a.margemPct??-1e9),mpctb:(a,b)=>(a.margemPct??1e9)-(b.margemPct??1e9),cresc:(a,b)=>(b.receita-b.receitaAnt)-(a.receita-a.receitaAnt),queda:(a,b)=>(a.receita-a.receitaAnt)-(b.receita-b.receitaAnt)};
+    const desProd=()=>{const o=$('#anord').value;let l=(/^mpct/.test(o)?comMargem.filter(p=>p.receita>=50):prods).slice().sort(ordens[o]).slice(0,40);
+      $('#anprod').innerHTML=tab(['','Produto','r:Qtd','r:Vendido','r:Custo un.','r:Lucro','r:Margem','r:Antes'],l.map(p=>`<tr><td><span class="an-abc ${p.abc}">${p.abc}</span></td><td>${esc(p.nome)}<div style="font-size:12px;color:var(--muted)">${esc(p.codigo||'')}</div></td><td class="r num">${anNum(p.qtd)}</td><td class="r num">${R$(p.receita)}</td><td class="r num">${p.custoUn?R$(p.custoUn):'—'}</td><td class="r num">${p.margem==null?'—':R$(p.margem)}</td><td class="r num" style="color:${p.margemPct!=null&&p.margemPct<15?'var(--red)':''}">${anPct(p.margemPct)}</td><td class="r num">${R$(p.receitaAnt)} ${anDelta(p.receita,p.receitaAnt)}</td></tr>`),'Sem vendas no período.')};
+    $('#anord').onchange=desProd;desProd();
+    // gráficos
+    if(window.Chart){Chart.defaults.font.family='Roboto, system-ui, sans-serif';Chart.defaults.color='#6b7a99';
+      const fmt=v=>'R$ '+(+v).toLocaleString('pt-BR',{maximumFractionDigits:0}),grid={color:'#e6ebf6'},tt={callbacks:{label:c=>(c.dataset.label?c.dataset.label+': ':'')+R$(c.parsed.y??c.parsed)}};
+      const op={maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:tt},scales:{y:{ticks:{callback:fmt},grid},x:{grid:{display:false}}}};
+      AN_CHARTS.push(new Chart($('#anc1'),{type:d.serieDias.length>62?'line':'bar',data:{labels:d.serieDias.map(x=>x.dia.slice(8)+'/'+x.dia.slice(5,7)),datasets:[{data:d.serieDias.map(x=>x.valor),backgroundColor:'#2563eb',borderColor:'#2563eb',borderRadius:3,pointRadius:0,tension:.25}]},options:op}));
+      AN_CHARTS.push(new Chart($('#anc2'),{type:'bar',data:{labels:d.semana.map(x=>x.dia.slice(0,3)),datasets:[{data:d.semana.map(x=>x.media),backgroundColor:d.semana.map(x=>x.media===Math.max(...d.semana.map(y=>y.media))?'#16a34a':'#93b4f5'),borderRadius:4}]},options:op}));
+      AN_CHARTS.push(new Chart($('#anc3'),{type:'bar',data:{labels:d.serieMeses.map(x=>x.mes.slice(5)+'/'+x.mes.slice(2,4)),datasets:[{data:d.serieMeses.map(x=>x.valor),backgroundColor:'#0b2a7a',borderRadius:4}]},options:op}));
+      AN_CHARTS.push(new Chart($('#anc4'),{type:'bar',data:{labels:d.vendedores.map(v=>v.nome),datasets:[{label:'Agora',data:d.vendedores.map(v=>v.faturamento),backgroundColor:'#2563eb',borderRadius:4},{label:'Antes',data:d.vendedores.map(v=>v.anterior),backgroundColor:'#f5d23e',borderRadius:4}]},options:{...op,plugins:{legend:{display:true},tooltip:tt}}}));
+      const gs=d.despesas.grupos.filter(g=>g.atual>0);if(gs.length)AN_CHARTS.push(new Chart($('#anc5'),{type:'doughnut',data:{labels:gs.map(g=>g.grupo),datasets:[{data:gs.map(g=>g.atual),backgroundColor:['#2563eb','#f5d23e','#e53935','#0b2a7a','#16a34a','#7c3aed','#0891b2','#d97706','#64748b','#db2777','#65a30d','#334155']}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'right'},tooltip:{callbacks:{label:c=>c.label+': '+R$(c.parsed)}}}}}));
+    }
+    // estoque (Bling): valor parado e risco de faltar produto da curva A
+    api('estoqueSaldos',{},true).then(l=>{const box=$('#anest');if(!box)return;const cu=d.custos||{},vd={};prods.forEach(p=>vd[p.id]=p);
+      let vc=0,vv=0;l.forEach(p=>{const q=Math.max(0,+p.saldo||0);vc+=q*(+cu[p.id]||0);vv+=q*(+p.preco||0)});
+      const risco=prods.filter(p=>p.abc==='A').map(p=>{const s=l.find(x=>String(x.id)===String(p.id)),saldo=s?+s.saldo||0:0,porDia=p.qtd/d.periodo.dias;return {nome:p.nome,saldo,dias:porDia?saldo/porDia:null}}).sort((a,b)=>(a.dias??1e9)-(b.dias??1e9));
+      box.innerHTML=`<div class="kpis">${kpi('Estoque a preço de custo',R$(vc),'Saldo do Bling × custo')}${kpi('Estoque a preço de venda',R$(vv),'Potencial de venda do que está parado')}${kpi('Lucro potencial no estoque',R$(vv-vc),'Venda − custo')}${kpi('Curva A com menos de 3 dias',risco.filter(r=>r.dias!=null&&r.dias<3).length,'Risco de faltar produto que mais vende')}</div>
+      <div class="card" style="padding:14px;margin-top:12px"><h3 style="font-size:15px;margin:0 0 8px">Produtos da curva A — quantos dias o estoque aguenta</h3>${tab(['Produto','r:Saldo','r:Dura (dias)'],risco.map(r=>`<tr><td>${esc(r.nome)}</td><td class="r num">${anNum(r.saldo)}</td><td class="r num" style="color:${r.dias!=null&&r.dias<3?'var(--red)':''}">${r.dias==null?'—':anNum(Math.round(r.dias*10)/10)}</td></tr>`))}</div>`}).catch(e=>{const box=$('#anest');if(box)box.innerHTML=`<div class="msg bad">Estoque: ${esc(e.message)}</div>`});
+  }
+  rodar();
+}
+
 /* ---- Catálogo PDF ---- */
 const cdnPDF=()=>carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
 async function imgDataURL(src,max=360){
