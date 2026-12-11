@@ -182,6 +182,7 @@ tr.sel td{background:#f4f7ff}
 .kpi.hy .l,.kpi.hy .s{color:#5b4600}.kpi.hy .v{color:var(--yellow-ink)}
 .an-nav{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:4;background:var(--bg2,#f6f8fd);padding:8px 0;margin:6px 0}
 .an-nav a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;text-decoration:none;color:var(--bar)}
+.an-pdf .an-nav,.an-pdf #anord,.an-pdf label[for=anord]{display:none!important}
 .an-sec{margin-top:22px;scroll-margin-top:60px}.an-sec>h2{font-size:19px;margin:0 0 10px}
 .an-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .an-lista li{padding:10px 12px 10px 38px;border-radius:10px;position:relative;font-size:14px;line-height:1.45}
@@ -1278,10 +1279,42 @@ const anDelta=(a,b,inv)=>{if(b==null||!+b)return '';const p=(a-b)/Math.abs(b)*10
 const anPct=v=>v==null?'—':(+v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const anNum=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const anWhats=(tel,txt)=>{let t=String(tel||'').replace(/\D/g,'');if(!t)return '';if(!t.startsWith('55'))t='55'+t;return `<a href="https://wa.me/${t}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>`};
+/* Análises → PDF: fotografa cada seção da tela (com gráficos) e monta um A4 com cabeçalho e rodapé */
+async function anSalvarPDF(ult,progresso){
+  await Promise.all([cdnPDF(),carregarScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js')]);
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,MG=10,LW=W-2*MG,topo=24,base=H-12;
+  const d=ult.d,br=s=>brData(s);
+  const cab=()=>{try{doc.addImage(LOGO,'JPEG',MG,6,18,13)}catch(e){}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text('Análise de gestão · Damião Pães',MG+21,12);
+    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);doc.text(`${ult.nome} · ${br(d.periodo.de)} a ${br(d.periodo.ate)} (${d.periodo.dias} dias) · comparado com ${br(d.comparacao.de)} a ${br(d.comparacao.ate)}`,MG+21,17);
+    doc.setDrawColor(210);doc.line(MG,21,W-MG,21)};
+  cab();let y=topo;
+  const secs=[...document.querySelectorAll('#anbody .an-sec')],aviso=document.querySelector('#anbody > .msg');
+  const corpo=document.body.classList;corpo.add('an-pdf');
+  try{
+    const blocos=aviso?[aviso,...secs]:secs;
+    for(let i=0;i<blocos.length;i++){const el=blocos[i];progresso&&progresso(`Gerando PDF… ${i+1}/${blocos.length}`);
+      const cv=await html2canvas(el,{scale:1.35,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Math.max(1100,el.scrollWidth)});
+      const pxmm=cv.width/LW;let off=0;
+      while(off<cv.height){
+        let resto=(base-y)*pxmm;if(resto<40*pxmm&&y>topo){doc.addPage();cab();y=topo;resto=(base-y)*pxmm}
+        const fatia=Math.min(resto,cv.height-off),c2=document.createElement('canvas');c2.width=cv.width;c2.height=Math.ceil(fatia);
+        c2.getContext('2d').drawImage(cv,0,off,cv.width,fatia,0,0,cv.width,fatia);
+        doc.addImage(c2.toDataURL('image/jpeg',0.8),'JPEG',MG,y,LW,fatia/pxmm);y+=fatia/pxmm+4;off+=fatia;
+        if(off<cv.height){doc.addPage();cab();y=topo}
+      }
+    }
+  }finally{corpo.remove('an-pdf')}
+  const n=doc.getNumberOfPages(),agora=new Date().toLocaleString('pt-BR').replace(',','');
+  for(let k=1;k<=n;k++){doc.setPage(k);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text('App Damião · gerado em '+agora+' · página '+k+'/'+n,W-MG,H-6,{align:'right'})}
+  const nome='analise_'+d.periodo.de+'_a_'+d.periodo.ate+'.pdf',blob=doc.output('blob'),f=new File([blob],nome,{type:'application/pdf'});
+  if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Análise de gestão'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  doc.save(nome);toast('PDF salvo: '+nome);
+}
+
 async function vAnalises(){
   const mesAtual=new Date().toLocaleDateString('sv-SE').slice(0,7),mesAnt=(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.toLocaleDateString('sv-SE').slice(0,7)})();
   M().innerHTML=`<div class="ph"><div><h1>Análises</h1><p>Vendas, margens, clientes, vendedores, despesas e financiamentos, com alertas, dicas e metas. Despesas e contas vêm do Bling.</p></div>
-    <div class="toolbar"><button class="btn o sm" id="ansync">Atualizar dados do Bling</button><button class="btn o sm" id="anprint">Imprimir</button></div></div>
+    <div class="toolbar"><button class="btn o sm" id="ansync">Atualizar dados do Bling</button><button class="btn sm" id="anpdf">Salvar em PDF</button><button class="btn o sm" id="anprint">Imprimir</button></div></div>
     <div class="card" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
       <div class="field"><label for="antipo">Período</label><select class="inp" id="antipo">
         <option value="mes">Mês atual</option><option value="mesant">Mês anterior</option><option value="d30">Últimos 30 dias</option><option value="d60">Últimos 60 dias</option><option value="d90">Últimos 90 dias</option><option value="d120">Últimos 120 dias</option><option value="m6">Últimos 6 meses</option><option value="ano">Último ano</option><option value="mesames">Comparar um mês com outro</option><option value="pers">Personalizado</option></select></div>
@@ -1293,6 +1326,9 @@ async function vAnalises(){
   const mostra=()=>{$('#anmm').hidden=tipo.value!=='mesames';$('#anpp').hidden=tipo.value!=='pers';$('#anmm').style.display=tipo.value==='mesames'?'contents':'none';$('#anpp').style.display=tipo.value==='pers'?'contents':'none'};
   tipo.onchange=()=>{mostra();if(!/mesames|pers/.test(tipo.value))rodar()};mostra();
   $('#anir').onclick=()=>rodar();$('#anprint').onclick=()=>window.print();
+  $('#anpdf').onclick=async e=>{const b=e.currentTarget;if(!ULT){toast('Espere a análise terminar de carregar.');return}b.disabled=true;const t0=b.textContent;
+    try{await anSalvarPDF(ULT,m=>b.textContent=m)}catch(x){falha(x)}finally{b.disabled=false;b.textContent=t0}};
+  let ULT=null;
   $('#ansync').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Atualizando… (até 5 min)';try{const r=await api('analiseSincronizar',{});toast(`Bling atualizado: ${r.titulos} títulos${r.semDetalhe?`, ${r.semDetalhe} ainda sem categoria (o restante entra nos próximos minutos)`:''}.`);rodar()}catch(x){falha(x)}finally{b.disabled=false;b.textContent='Atualizar dados do Bling'}};
   let nav=0;
   async function rodar(){
@@ -1301,7 +1337,7 @@ async function vAnalises(){
     else if(tipo.value==='pers'){if(!$('#ande').value||!$('#anate').value)return toast('Escolha as datas De e Até.');p=anPeriodo('pers',{de:$('#ande').value,ate:$('#anate').value,cde:$('#ancde').value,cate:$('#ancate').value})}
     else p=anPeriodo(tipo.value);
     const n=++nav;$('#anbody').innerHTML='<div class="empty"><b>Calculando…</b>Juntando vendas, produtos, clientes e contas do Bling.</div>';
-    try{const d=await apiRede('analise',{de:p.de,ate:p.ate,cde:p.cde,cate:p.cate},true);if(n===nav)desenhar(d,p.nome)}catch(e){if(n===nav)$('#anbody').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}
+    ULT=null;try{const d=await apiRede('analise',{de:p.de,ate:p.ate,cde:p.cde,cate:p.cate},true);if(n===nav){desenhar(d,p.nome);ULT={d,nome:p.nome}}}catch(e){if(n===nav)$('#anbody').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}
   }
   function desenhar(d,nome){
     AN_CHARTS.forEach(c=>{try{c.destroy()}catch(e){}});AN_CHARTS=[];
