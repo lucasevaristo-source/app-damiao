@@ -693,6 +693,7 @@ function abrirLogin(aviso){
   let tipo='PJ';
   m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x===b));m.querySelector('#fe').hidden=b.dataset.t!=='e';m.querySelector('#fc').hidden=b.dataset.t!=='c'});
   m.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{tipo=b.dataset.tp;m.querySelectorAll('[data-tp]').forEach(x=>x.setAttribute('aria-pressed',x===b));m.querySelector('#lnome').textContent=tipo==='PJ'?'Razão social *':'Nome completo *';m.querySelector('#ldoc').textContent=tipo==='PJ'?'CNPJ *':'CPF *'});
+  ligarBuscaCadastro(m,{doc:'c3',nome:'c1',fantasia:'c2',telefone:'c4',email:'c5',cep:'c7',endereco:'c8',numero:'c9',bairro:'c10',cidade:'c11',uf:'c12'},tp=>{const b=m.querySelector('[data-tp="'+tp+'"]');if(b&&tipo!==tp)b.click()});
   m.querySelector('#fe').onsubmit=async e=>{e.preventDefault();try{const r=await api('entrar',{email:m.querySelector('#le').value,senha:m.querySelector('#ls').value});TOKEN=r.token;store.set('dm_tok',TOKEN);ME=r.usuario;m.fechar();if(ME.papel!=='cliente')iniciarPainel();else{toast('Olá, '+ME.nome.split(' ')[0]+'!');iniciarLoja()}}catch(x){falha(x)}};
   m.querySelector('#esq').onclick=async()=>{const em=m.querySelector('#le').value;if(!em){toast('Digite seu e-mail no campo acima');m.querySelector('#le').focus();return}try{toast(await api('redefinirSenha',{email:em}))}catch(x){falha(x)}};
   m.querySelector('#fc').onsubmit=async e=>{e.preventDefault();const v=id=>m.querySelector(id).value;
@@ -1994,6 +1995,58 @@ async function vClientes(){
   $('#cnovo').onclick=()=>editarCliente(null);
   render();
 }
+/* ===== Busca automática por CNPJ e CEP no cadastro (10/12/2026) =====
+   CNPJ: dados públicos da Receita (BrasilAPI; reserva: publica.cnpj.ws). CPF: só valida (não há consulta pública).
+   Preenche os campos vazios ou os que a própria busca preencheu antes; não apaga o que foi digitado. */
+const soDig=x=>String(x||'').replace(/\D/g,'');
+function cpfValido(c){c=soDig(c);if(c.length!==11||/^(\d)\1+$/.test(c))return false;const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+c[i]*(n+1-i);const r=s*10%11%10;return r};return dv(9)===+c[9]&&dv(10)===+c[10]}
+function cnpjValido(c){c=soDig(c);if(c.length!==14||/^(\d)\1+$/.test(c))return false;const dv=n=>{const p=n===12?[5,4,3,2,9,8,7,6,5,4,3,2]:[6,5,4,3,2,9,8,7,6,5,4,3,2];const s=p.reduce((a,x,i)=>a+x*+c[i],0)%11;return s<2?0:11-s};return dv(12)===+c[12]&&dv(13)===+c[13]}
+const fmtDoc=d=>{d=soDig(d);return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):d};
+const titulo=x=>String(x||'').toLowerCase().replace(/(^|[\s\/(-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g,w=>w.toLowerCase());
+const fmtTel=t=>{t=soDig(t);return t.length===11?t.replace(/^(\d{2})(\d{5})(\d{4})$/,'($1) $2-$3'):t.length===10?t.replace(/^(\d{2})(\d{4})(\d{4})$/,'($1) $2-$3'):t};
+async function jsonTimeout(url,ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{signal:c.signal});if(r.status===404)return {__404:1};if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+async function consultarCNPJ(d){d=soDig(d);
+  try{const j=await jsonTimeout('https://brasilapi.com.br/api/cnpj/v1/'+d);if(j.__404)return null;
+    return {nome:j.razao_social,fantasia:j.nome_fantasia,cep:soDig(j.cep),endereco:[j.descricao_tipo_de_logradouro,j.logradouro].filter(Boolean).join(' '),numero:j.numero,complemento:j.complemento,bairro:j.bairro,cidade:j.municipio,uf:j.uf,telefone:j.ddd_telefone_1,email:j.email,situacao:j.descricao_situacao_cadastral}}
+  catch(e){const j=await jsonTimeout('https://publica.cnpj.ws/cnpj/'+d);if(j.__404)return null;const e2=j.estabelecimento||{};
+    return {nome:j.razao_social,fantasia:e2.nome_fantasia,cep:soDig(e2.cep),endereco:[e2.tipo_logradouro,e2.logradouro].filter(Boolean).join(' '),numero:e2.numero,complemento:e2.complemento,bairro:e2.bairro,cidade:e2.cidade&&e2.cidade.nome,uf:e2.estado&&e2.estado.sigla,telefone:(e2.ddd1||'')+(e2.telefone1||''),email:e2.email,situacao:e2.situacao_cadastral}}}
+async function consultarCEP(c){c=soDig(c);
+  try{const j=await jsonTimeout('https://brasilapi.com.br/api/cep/v1/'+c,6000);if(j.__404)return null;return {endereco:j.street,bairro:j.neighborhood,cidade:j.city,uf:j.state}}
+  catch(e){const j=await jsonTimeout('https://viacep.com.br/ws/'+c+'/json/',6000);if(j.__404||j.erro)return null;return {endereco:j.logradouro,bairro:j.bairro,cidade:j.localidade,uf:j.uf}}}
+/* m: janela; ids: {doc,nome,fantasia,email,telefone,cep,endereco,numero,bairro,cidade,uf}; tipo(v): muda PJ/PF */
+function ligarBuscaCadastro(m,ids,tipo){
+  const el=k=>ids[k]&&m.querySelector('#'+ids[k]);const docEl=el('doc');if(!docEl)return;
+  const aviso=document.createElement('div');aviso.style.cssText='font-size:12.5px;margin-top:4px;color:var(--muted)';aviso.setAttribute('aria-live','polite');docEl.insertAdjacentElement('afterend',aviso);
+  const pode=e=>e&&(!e.value.trim()||e.dataset.auto==='1');
+  const por=(k,v)=>{const e=el(k);if(!e||v==null||String(v).trim()==='')return;if(!pode(e))return;e.value=String(v).trim();e.dataset.auto='1';e.dispatchEvent(new Event('input',{bubbles:true}))};
+  Object.keys(ids).forEach(k=>{const e=el(k);if(e&&k!=='doc')e.addEventListener('input',ev=>{if(ev.isTrusted)delete e.dataset.auto})});
+  let ultimo='',seq=0;
+  const msg=(t,cor)=>{aviso.innerHTML=t;aviso.style.color=cor||'var(--muted)'};
+  const buscar=async()=>{const d=soDig(docEl.value);if(d===ultimo)return;ultimo=d;const n=++seq;
+    if(d.length<11){msg('');return}
+    if(d.length===11){if(tipo)tipo('PF');msg(cpfValido(d)?'✓ CPF válido. Para pessoa física a Receita não libera consulta: preencha os dados à mão.':'CPF inválido: confira os números.',cpfValido(d)?'var(--muted)':'var(--red)');return}
+    if(d.length!==14){msg('');return}
+    if(tipo)tipo('PJ');
+    if(!cnpjValido(d)){msg('CNPJ inválido: confira os números.','var(--red)');return}
+    msg('Buscando o CNPJ na Receita…');
+    try{const r=await consultarCNPJ(d);if(n!==seq)return;
+      if(!r){msg('CNPJ não encontrado na Receita. Preencha os dados à mão.','var(--red)');return}
+      por('nome',r.nome);por('fantasia',titulo(r.fantasia)||'');por('cep',r.cep);por('endereco',titulo(r.endereco)+(r.complemento?' - '+titulo(r.complemento):''));por('numero',r.numero&&r.numero!=='S/N'?r.numero:r.numero);por('bairro',titulo(r.bairro));por('cidade',titulo(r.cidade));por('uf',r.uf);por('telefone',fmtTel(r.telefone));por('email',String(r.email||'').toLowerCase());
+      const sit=String(r.situacao||'').toUpperCase();
+      msg(`✓ Dados preenchidos pela Receita: <b>${esc(r.nome||'')}</b>${sit&&sit!=='ATIVA'?` · <b style="color:var(--red)">Situação: ${esc(sit)}</b>`:sit?' · ativa':''}. Confira antes de salvar.`,sit&&sit!=='ATIVA'?'var(--red)':'var(--green, #1a7f37)');
+    }catch(e){if(n===seq)msg('Não foi possível consultar a Receita agora. Preencha os dados à mão ou tente de novo.','var(--red)');ultimo=''}};
+  let t=0;docEl.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(buscar,400)});docEl.addEventListener('blur',()=>{const d=soDig(docEl.value);if(d.length===11||d.length===14)docEl.value=fmtDoc(d);buscar()});
+  const cepEl=el('cep');if(cepEl){let uc='',manual=false;const cepMsg=document.createElement('div');cepMsg.style.cssText='font-size:12.5px;margin-top:4px;color:var(--muted)';cepMsg.setAttribute('aria-live','polite');cepEl.insertAdjacentElement('afterend',cepMsg);
+    const bc=async()=>{const c=soDig(cepEl.value);if(c.length!==8||c===uc)return;uc=c;const forcar=manual;manual=false;cepMsg.textContent='Buscando o CEP…';
+      try{const r=await consultarCEP(c);if(soDig(cepEl.value)!==c)return;if(!r){cepMsg.textContent='CEP não encontrado. Preencha o endereço à mão.';cepMsg.style.color='var(--red)';return}
+        const put=(k,v)=>{const e=el(k);if(!e||!v)return;if(forcar){e.value=v;e.dataset.auto='1'}else por(k,v)};
+        put('endereco',r.endereco);put('bairro',r.bairro);put('cidade',r.cidade);put('uf',r.uf);
+        cepMsg.textContent='✓ Endereço preenchido pelo CEP'+(r.endereco?'':' (CEP geral da cidade: digite a rua)')+'. Confira o número.';cepMsg.style.color='var(--muted)';
+        if(forcar){const nEl=el(r.endereco?'numero':'endereco');if(nEl)nEl.focus()}
+      }catch(e){uc='';cepMsg.textContent='Não foi possível consultar o CEP agora.';cepMsg.style.color='var(--red)'}};
+    cepEl.addEventListener('input',ev=>{if(ev.isTrusted)manual=true;if(soDig(cepEl.value).length===8)bc()});cepEl.addEventListener('blur',bc)}
+}
+
 function editarCliente(c){
   const g=GESTAO(),gv=g||OPER(),n=!c;c=c||{tipo:'PJ',uf:'SP',status:'aprovado',tabelaId:''};
   const vend=(USERS||[]).filter(u=>u.ativo==='sim');
@@ -2022,6 +2075,7 @@ function editarCliente(c){
   };
   tipo.onchange=rotular;
   rotular();
+  ligarBuscaCadastro(m,{doc:'e4',nome:'e1',fantasia:'e2',email:'e5',telefone:'e6',cep:'e7',endereco:'e8',numero:'e9',bairro:'e10',cidade:'e11',uf:'e12'},tp=>{if(tipo.value!==tp){tipo.value=tp;rotular()}});
   const efp=m.querySelector('#efp');
   if(efp)api('formasPagamento',{},true).then(fs=>{const sel=String(c.formasPagamento||'').split(',').filter(String);efp.style.color='';efp.innerHTML=fs.map(x=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-cfp value="${esc(x.id)}" ${sel.includes(String(x.id))?'checked':''}>${esc(x.nome)}</label>`).join('')||'Nenhuma forma de pagamento no Bling.'}).catch(()=>{efp.textContent='Não foi possível carregar as formas de pagamento.'});
   const dados=()=>({id:c.id,nome:v('e1'),fantasia:v('e2'),tipo:v('e3'),documento:v('e4'),email:v('e5'),telefone:v('e6'),cep:v('e7'),endereco:v('e8'),numero:v('e9'),bairro:v('e10'),cidade:v('e11'),uf:v('e12'),vendedorId:v('e13'),tabelaId:v('e14'),status:v('e15'),obs:v('e16'),freteValor:v('e18'),freteGratisAcima:v('e19'),formasPagamento:efp&&efp.querySelector('[data-cfp]')?[...efp.querySelectorAll('[data-cfp]:checked')].map(e=>e.value).join(','):undefined});
