@@ -1279,42 +1279,278 @@ const anDelta=(a,b,inv)=>{if(b==null||!+b)return '';const p=(a-b)/Math.abs(b)*10
 const anPct=v=>v==null?'—':(+v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const anNum=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const anWhats=(tel,txt)=>{let t=String(tel||'').replace(/\D/g,'');if(!t)return '';if(!t.startsWith('55'))t='55'+t;return `<a href="https://wa.me/${t}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>`};
-/* Análises → PDF: fotografa cada seção da tela (com gráficos) e monta um A4 com cabeçalho e rodapé */
+/* ===== Análises → Relatório completo em PDF: "Mapa e Planejador da Empresa" (11/12/2026) =====
+   Capa, sumário clicável, guia de leitura, resumo executivo, DRE comentada, vendas, produtos/ABC, clientes,
+   vendedores, despesas, financiamentos, caixa, estoque, diagnóstico, mapa de prioridades e planejador 30-60-90. */
 async function anSalvarPDF(ult,progresso){
-  await Promise.all([cdnPDF(),carregarScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js')]);
-  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,MG=10,LW=W-2*MG,topo=24,base=H-12;
-  const d=ult.d,br=s=>brData(s);
-  const cab=()=>{try{doc.addImage(LOGO,'JPEG',MG,6,18,13)}catch(e){}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(20);doc.text('Análise de gestão · Damião Pães',MG+21,12);
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);doc.text(`${ult.nome} · ${br(d.periodo.de)} a ${br(d.periodo.ate)} (${d.periodo.dias} dias) · comparado com ${br(d.comparacao.de)} a ${br(d.comparacao.ate)}`,MG+21,17);
-    doc.setDrawColor(210);doc.line(MG,21,W-MG,21)};
-  cab();let y=topo;
-  const secs=[...document.querySelectorAll('#anbody .an-sec')],aviso=document.querySelector('#anbody > .msg');
-  const corpo=document.body.classList;corpo.add('an-pdf');
-  try{
-    const blocos=aviso?[aviso,...secs]:secs;
-    for(let i=0;i<blocos.length;i++){const el=blocos[i];progresso&&progresso(`Gerando PDF… ${i+1}/${blocos.length}`);
-      const cv=await html2canvas(el,{scale:1.35,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Math.max(1100,el.scrollWidth)});
-      const pxmm=cv.width/LW;let off=0;
-      while(off<cv.height){
-        let resto=(base-y)*pxmm;if(resto<40*pxmm&&y>topo){doc.addPage();cab();y=topo;resto=(base-y)*pxmm}
-        const fatia=Math.min(resto,cv.height-off),c2=document.createElement('canvas');c2.width=cv.width;c2.height=Math.ceil(fatia);
-        c2.getContext('2d').drawImage(cv,0,off,cv.width,fatia,0,0,cv.width,fatia);
-        doc.addImage(c2.toDataURL('image/jpeg',0.8),'JPEG',MG,y,LW,fatia/pxmm);y+=fatia/pxmm+4;off+=fatia;
-        if(off<cv.height){doc.addPage();cab();y=topo}
-      }
-    }
-  }finally{corpo.remove('an-pdf')}
-  const n=doc.getNumberOfPages(),agora=new Date().toLocaleString('pt-BR').replace(',','');
-  for(let k=1;k<=n;k++){doc.setPage(k);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);doc.text('App Damião · gerado em '+agora+' · página '+k+'/'+n,W-MG,H-6,{align:'right'})}
-  const nome='analise_'+d.periodo.de+'_a_'+d.periodo.ate+'.pdf',blob=doc.output('blob'),f=new File([blob],nome,{type:'application/pdf'});
-  if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Análise de gestão'});return}catch(e){if(e&&e.name==='AbortError')return}}
-  doc.save(nome);toast('PDF salvo: '+nome);
+  await cdnPDF();
+  const P=s=>String(s==null?'':s).replace(/[−–—]/g,'-').replace(/≈/g,'~').replace(/[▲]/g,'+').replace(/[▼]/g,'-').replace(/[✓✔]/g,'').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x00-\xFF]/g,'');
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,MG=16,LW=W-2*MG,BASE=H-16;
+  const d=ult.d,A=d.atual,B=d.anterior,D=d.despesas.dre||{},E=d.despesas.estrutura||[],cl=d.clientes,f=d.financeiro;
+  const br=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'-';
+  const R=v=>v==null||isNaN(v)?'-':'R$ '+(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const Rk=v=>'R$ '+(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+  const pc=v=>v==null||!isFinite(v)?'-':(+v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  const var_=(a,b)=>b?((a-b)/Math.abs(b)*100):null,vtx=(a,b)=>{const v=var_(a,b);return v==null?'sem comparação':(v>=0?'+':'')+v.toFixed(0)+'% vs. comparação'};
+  const AZ=[11,42,122],AZ2=[37,99,235],AM=[245,210,62],VD=[22,163,74],VM=[220,38,38],CZ=[100,116,139];
+  let y=0,secoes=[],pagSum=0;
+  const setF=(sz,b,cor)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...(cor||[25,25,25]))};
+  const rodape=()=>{};
+  const novaPag=()=>{doc.addPage();y=22;cabPag()};
+  const cabPag=()=>{setF(7.5,0,[120,120,120]);doc.text(P('Damião Pães · Mapa e Planejador da Empresa · '+br(d.periodo.de)+' a '+br(d.periodo.ate)),MG,10);doc.setDrawColor(225);doc.line(MG,12.5,W-MG,12.5)};
+  const espaco=h=>{if(y+h>BASE)novaPag()};
+  const titulo=(t,sub)=>{novaPag();secoes.push({t,pag:doc.getNumberOfPages()});doc.setFillColor(...AZ);doc.rect(MG,y-6,3,12,'F');setF(17,1,AZ);doc.text(P(t),MG+6,y+2);y+=8;if(sub){setF(9.5,0,[90,90,90]);const l=doc.splitTextToSize(P(sub),LW-6);doc.text(l,MG+6,y);y+=l.length*4.6}y+=4};
+  const sub=(t,junto)=>{espaco(32+(junto||0));setF(12,1,AZ2);doc.text(P(t),MG,y);y+=6.5};
+  const par=(t,o={})=>{setF(o.sz||10,o.b,o.cor);const l=doc.splitTextToSize(P(t),o.w||LW);for(const ln of l){espaco(5.2);doc.text(ln,o.x||MG,y);y+=o.lh||4.9}y+=o.after??2.5};
+  const bullets=(arr,o={})=>{arr.forEach(t=>{setF(10,0);const l=doc.splitTextToSize(P(t),LW-7);espaco(l.length*4.9+1.5);doc.setFillColor(...(o.cor||AZ2));doc.circle(MG+1.6,y-1.3,0.9,'F');doc.text(l,MG+5,y);y+=l.length*4.9+1.6});y+=1.5};
+  const caixa=(t,cor,fundo)=>{setF(9.5,0,cor);const l=doc.splitTextToSize(P(t),LW-10);const h=l.length*4.6+6;espaco(h+2);doc.setFillColor(...fundo);doc.setDrawColor(...cor);doc.roundedRect(MG,y-4,LW,h,2,2,'FD');doc.text(l,MG+5,y+0.6);y+=h+2};
+  const nota=t=>caixa(t,[30,64,175],[238,244,255]),alerta=t=>caixa(t,[153,27,27],[254,242,242]),ok=t=>caixa(t,[21,128,61],[236,253,243]);
+  const kpis=items=>{const n=items.length,cw=(LW-(n-1)*4)/n,h=22;espaco(h+4);items.forEach((k,i)=>{const x=MG+i*(cw+4);doc.setFillColor(...(k.fundo||[246,248,253]));doc.setDrawColor(225,230,240);doc.roundedRect(x,y,cw,h,2,2,'FD');
+      setF(7,1,k.cl||[100,110,130]);doc.text(P(k.l).toUpperCase(),x+3,y+5);setF(k.v.length>14?11:13,1,k.cv||AZ);doc.text(P(k.v),x+3,y+12.5);setF(7,0,k.cl||[100,110,130]);doc.text(doc.splitTextToSize(P(k.s||''),cw-5).slice(0,2),x+3,y+17)});y+=h+5};
+  const tabela=(cab,linhas,o={})=>{const ws=o.ws||cab.map(()=>LW/cab.length),al=o.al||cab.map((c,i)=>i===0?'l':'r'),rh=o.rh||6.2;
+    const head=()=>{doc.setFillColor(...AZ);doc.rect(MG,y-4.3,LW,rh,'F');setF(8,1,[255,255,255]);let x=MG;cab.forEach((c,i)=>{doc.text(P(c),al[i]==='r'?x+ws[i]-2:x+2,y,{align:al[i]==='r'?'right':'left'});x+=ws[i]});y+=rh};
+    espaco(rh*3);head();
+    linhas.forEach((ln,k)=>{const cel=ln.map((c,i)=>doc.splitTextToSize(P(c),ws[i]-4));const hh=Math.max(...cel.map(c=>c.length))*3.8+2.4;
+      if(y+hh>BASE){novaPag();head()}if(k%2){doc.setFillColor(246,248,252);doc.rect(MG,y-4.1,LW,hh,'F')}
+      if(o.destaque&&o.destaque(k)){doc.setFillColor(...o.destaque(k));doc.rect(MG,y-4.1,LW,hh,'F')}
+      setF(8.3,o.bold&&o.bold(k));let x=MG;cel.forEach((c,i)=>{doc.text(c,al[i]==='r'?x+ws[i]-2:x+2,y,{align:al[i]==='r'?'right':'left'});x+=ws[i]});y+=hh});y+=4};
+  const grafico=async(cfg,h=70,w=LW)=>{const cv=document.createElement('canvas');cv.width=1400;cv.height=Math.round(1400*h/w);cv.style.cssText='position:fixed;left:-9999px;top:0;width:1400px;height:'+cv.height+'px';document.body.appendChild(cv);
+    cfg.options=Object.assign({animation:false,responsive:false,devicePixelRatio:1},cfg.options||{});cfg.options.plugins=Object.assign({legend:{display:false}},cfg.options.plugins||{});
+    cfg.plugins=(cfg.plugins||[]).concat([{id:'fundo',beforeDraw:c=>{const x=c.ctx;x.save();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.restore()}}]);const ch=new Chart(cv,cfg);const img=cv.toDataURL('image/jpeg',0.82);ch.destroy();cv.remove();espaco(h+3);doc.addImage(img,'JPEG',MG+(LW-w)/2,y,w,h,undefined,'FAST');y+=h+4};
+  const eixoR={ticks:{font:{size:20},callback:v=>'R$ '+(+v).toLocaleString('pt-BR',{maximumFractionDigits:0})},grid:{color:'#e6ebf6'}},eixoX={ticks:{font:{size:20}},grid:{display:false}};
+  if(window.Chart){Chart.defaults.font.family='Helvetica, Arial, sans-serif';Chart.defaults.font.size=20;Chart.defaults.color='#334155'}
+  const prog=m=>progresso&&progresso(m);
+
+  /* ---------- números de apoio ---------- */
+  const fat=A.faturamento,dias=d.periodo.dias,fatDia=fat/dias,proj30=fatDia*30.4;
+  const est=t=>(E.find(e=>e.tipo===t)||{atual:0,pctFat:0,media:0,anterior:0});
+  const totFin=f.compromissos.reduce((s,c)=>s+c.mensal,0);
+  let saldos=[];try{saldos=await api('estoqueSaldos',{},true)}catch(e){}
+  const cu=d.custos||{};let vCusto=0,vVenda=0;saldos.forEach(p=>{const q=Math.max(0,+p.saldo||0);vCusto+=q*(+cu[p.id]||0);vVenda+=q*(+p.preco||0)});
+  const prods=d.produtos||[],comM=prods.filter(p=>p.margemPct!=null&&p.receita>=50);
+  const piores=comM.slice().sort((a,b)=>a.margemPct-b.margemPct).slice(0,10),melhoresM=comM.slice().sort((a,b)=>b.margem-a.margem).slice(0,10);
+  const perdaTot=(d.perdas||[]).reduce((s,x)=>s+x.valor,0);
+  const status=D.resultado==null?'neutro':D.resultado>=0?'positivo':'negativo';
+
+  /* ---------- CAPA ---------- */
+  prog('Montando o relatório… capa');
+  doc.setFillColor(...AZ);doc.rect(0,0,W,H,'F');doc.setFillColor(...AM);doc.rect(0,H-60,W,6,'F');
+  try{doc.setFillColor(255,255,255);doc.roundedRect(W/2-28,40,56,42,4,4,'F');doc.addImage(LOGO,'JPEG',W/2-25,43,50,36)}catch(e){}
+  setF(28,1,[255,255,255]);doc.text('Mapa e Planejador',W/2,112,{align:'center'});doc.text('da Empresa',W/2,124,{align:'center'});
+  setF(13,0,[214,226,255]);doc.text(P('DRE, análise de dados e plano de ação'),W/2,136,{align:'center'});
+  setF(12,1,[255,255,255]);doc.text(P(ult.nome),W/2,160,{align:'center'});
+  setF(11,0,[214,226,255]);doc.text(P('Período analisado: '+br(d.periodo.de)+' a '+br(d.periodo.ate)+' ('+dias+' dias)'),W/2,168,{align:'center'});
+  doc.text(P('Comparado com: '+br(d.comparacao.de)+' a '+br(d.comparacao.ate)),W/2,175,{align:'center'});
+  setF(10,0,[255,255,255]);doc.text(P('Damião Pães · gerado em '+new Date().toLocaleString('pt-BR').replace(',',' às')),W/2,H-40,{align:'center'});
+  setF(8.5,0,[214,226,255]);doc.text(P('Fontes: pedidos do App, vendas do PDV, cadastro de produtos e contas a pagar/receber do Bling.'),W/2,H-33,{align:'center'});
+
+  /* ---------- SUMÁRIO (preenchido no fim) ---------- */
+  doc.addPage();pagSum=doc.getNumberOfPages();
+
+  /* ---------- GUIA ---------- */
+  prog('Montando o relatório… guia');
+  titulo('Como ler este relatório','Um guia rápido dos termos usados. Volte aqui sempre que um número parecer estranho.');
+  [['Faturamento','Soma das vendas do período (pedidos do App + vendas do PDV), sem cancelados.'],
+   ['Ticket médio','Faturamento ÷ número de pedidos. Mostra quanto cada cliente compra por vez.'],
+   ['CMV / Custo das mercadorias vendidas','Quanto custaram os produtos que foram vendidos (custo cadastrado no Bling ou última compra lançada no App).'],
+   ['Compras de mercadoria','O que foi pago ou ficou para pagar aos fornecedores no período (contas a pagar do Bling). Diferente do CMV: compra para estoque entra aqui antes de ser vendida.'],
+   ['Despesas variáveis','Crescem junto com as vendas e as entregas: combustível, pedágio, alimentação na rua, manutenção, impostos sobre venda, tarifas.'],
+   ['Despesas fixas','Existem mesmo sem vender: salários, aluguel, energia, água, internet, contabilidade, sistemas, seguros, financiamentos.'],
+   ['Margem de contribuição','Faturamento − compras de mercadoria − despesas variáveis. É o que sobra de cada venda para pagar as despesas fixas e gerar lucro.'],
+   ['Resultado','Margem de contribuição − despesas fixas − demais despesas. Positivo = lucro do período; negativo = prejuízo.'],
+   ['Ponto de equilíbrio','Quanto é preciso vender por mês para cobrir as despesas fixas, com a margem atual. Abaixo disso a empresa perde dinheiro.'],
+   ['Curva ABC','Produtos A fazem 80% do faturamento; B os próximos 15%; C os últimos 5%. Ajuda a decidir o que nunca pode faltar.'],
+   ['Regime de vencimento','As despesas entram pela data de vencimento no Bling (pagas ou em aberto). Compras grandes para estoque podem pesar num mês e aliviar o seguinte.']]
+   .forEach(([t,x])=>{espaco(12);setF(10,1,AZ);doc.text(P(t),MG,y);y+=4.8;par(x,{after:2})});
+  nota('Cores dos destaques: azul = explicação; verde = ponto forte; vermelho = atenção. As porcentagens "vs. comparação" comparam com o período escolhido para comparação (por padrão, o mesmo número de dias logo antes).');
+
+  /* ---------- RESUMO EXECUTIVO ---------- */
+  prog('Montando o relatório… resumo');
+  titulo('Resumo executivo','A empresa em uma página: o que aconteceu no período e o que pede atenção.');
+  kpis([{l:'Faturamento',v:Rk(fat),s:vtx(fat,B.faturamento),fundo:[224,234,255]},{l:'Pedidos',v:String(A.pedidos),s:vtx(A.pedidos,B.pedidos)},{l:'Ticket médio',v:R(A.ticket),s:vtx(A.ticket,B.ticket)},{l:'Clientes comprando',v:String(A.clientes),s:vtx(A.clientes,B.clientes)}]);
+  kpis([{l:'Resultado (DRE)',v:Rk(D.resultado),s:pc(D.resultadoPct)+' do faturamento',fundo:status==='negativo'?[254,226,226]:[220,252,231],cv:status==='negativo'?VM:VD},{l:'Margem de contribuição',v:pc(D.margemContribuicaoPct),s:Rk(D.margemContribuicao)},{l:'Despesas fixas/mês',v:Rk(D.fixasMes),s:pc(est('Fixas').pctFat)+' do faturamento'},{l:'A receber vencido',v:Rk(f.totalAtrasado),s:f.atrasados.length+' título(s)'}]);
+  sub('Em poucas palavras');
+  const frases=[];
+  frases.push(`No período foram vendidos ${R(fat)} em ${A.pedidos} pedidos para ${A.clientes} clientes (ticket médio de ${R(A.ticket)}). Isso dá ${R(fatDia)} por dia, ou cerca de ${Rk(proj30)} num mês de 30 dias.`);
+  if(B.faturamento)frases.push(`Em relação ao período de comparação, as vendas ${fat>=B.faturamento?'cresceram':'caíram'} ${pc(Math.abs(var_(fat,B.faturamento)))}.`);
+  if(D.faturamento!=null&&d.despesas.total>0)frases.push(`Pelo DRE simplificado, o período fechou com resultado de ${R(D.resultado)} (${pc(D.resultadoPct)} das vendas): compras de mercadoria de ${R(D.compras)}, despesas variáveis de ${R(D.variaveis)}, fixas de ${R(D.fixas)} e demais de ${R(D.demais)}.`);
+  if(A.margemPct!=null)frases.push(`Nos produtos com custo cadastrado (${pc(A.cobertura)} das vendas), a margem bruta média foi de ${pc(A.margemPct)}.`);
+  if(totFin)frases.push(`Financiamentos e empréstimos comprometem ${R(totFin)} por mês (${pc(d.fatMensal?totFin/d.fatMensal*100:0)} do faturamento médio). Quando terminarem, esse valor volta para o caixa.`);
+  frases.forEach(t=>par(t));
+  if(d.alertas.length){sub('Pontos de atenção');d.alertas.slice(0,6).forEach(t=>alerta(t))}
+  const fortes=[];if(B.faturamento&&fat>B.faturamento)fortes.push('Vendas em crescimento em relação ao período anterior.');if(cl.novos.length)fortes.push(cl.novos.length+' cliente(s) novos fizeram a primeira compra no período.');if(D.resultado>0)fortes.push('Resultado positivo no período.');if(!f.atrasados.length)fortes.push('Nenhum título a receber vencido.');
+  if(fortes.length){sub('Pontos fortes');fortes.forEach(t=>ok(t))}
+
+  /* ---------- DRE ---------- */
+  prog('Montando o relatório… DRE');
+  titulo('DRE — Demonstração do Resultado','Do faturamento ao resultado: para onde foi cada real vendido.');
+  if(!(d.despesas.total>0))alerta('Sem contas a pagar do Bling neste período: o DRE mostra só as vendas. Confira se as despesas estão lançadas no Bling.');
+  const linhaD=(l,a,b,neg)=>[l,(neg&&a?'- ':'')+R(a),fat?pc(a/fat*100):'-',B.faturamento!=null?(neg&&b?'- ':'')+R(b):'-',var_(a,b)==null?'-':(var_(a,b)>=0?'+':'')+var_(a,b).toFixed(0)+'%'];
+  const eB=t=>(E.find(e=>e.tipo===t)||{}).anterior||0;
+  const resB=B.faturamento-eB('Compras de mercadoria')-eB('Variáveis')-eB('Fixas')-eB('Demais');
+  tabela(['Linha','Período','% vendas','Comparação','Variação'],[
+    linhaD('(+) Faturamento',fat,B.faturamento),
+    linhaD('(-) Compras de mercadoria',D.compras,eB('Compras de mercadoria'),1),
+    linhaD('(-) Despesas variáveis',D.variaveis,eB('Variáveis'),1),
+    linhaD('(=) Margem de contribuição',D.margemContribuicao,B.faturamento-eB('Compras de mercadoria')-eB('Variáveis')),
+    linhaD('(-) Despesas fixas',D.fixas,eB('Fixas'),1),
+    linhaD('(-) Demais despesas',D.demais,eB('Demais'),1),
+    linhaD('(=) Resultado do período',D.resultado,resB)],{ws:[62,32,22,32,30],bold:k=>[0,3,6].includes(k),destaque:k=>k===6?(D.resultado>=0?[220,252,231]:[254,226,226]):null});
+  await grafico({type:'bar',data:{labels:['Faturamento','Mercadoria','Variáveis','Fixas','Demais','Resultado'],datasets:[{data:[fat,-D.compras,-D.variaveis,-D.fixas,-D.demais,D.resultado],backgroundColor:['#2563eb','#f59e0b','#ef4444','#0b2a7a','#94a3b8',D.resultado>=0?'#16a34a':'#dc2626'],borderRadius:6}]},options:{scales:{y:eixoR,x:eixoX}}},70);
+  par('Como ler: a primeira barra é tudo o que entrou de vendas; as barras para baixo são as saídas; a última é o que sobrou (ou faltou).',{sz:9,cor:[90,90,90]});
+  sub('O que o DRE está dizendo');
+  const dreTx=[];
+  if(D.margemContribuicaoPct!=null)dreTx.push(`De cada R$ 100 vendidos, sobram ${R(D.margemContribuicaoPct)} depois de pagar mercadoria e despesas variáveis (margem de contribuição de ${pc(D.margemContribuicaoPct)}).`.replace('R$ ','R$ ').replace(/R\$ ([\d.,-]+)/,(m,x)=>'R$ '+x));
+  if(D.pontoEquilibrioMes)dreTx.push(`Para pagar as despesas fixas (${R(D.fixasMes)}/mês) com essa margem, é preciso vender pelo menos ${R(D.pontoEquilibrioMes)} por mês (ponto de equilíbrio). A média atual é ${R(d.fatMensal)}/mês — ${d.fatMensal>=D.pontoEquilibrioMes?'acima do equilíbrio, sobrando margem para lucro':'abaixo do equilíbrio: cada mês assim consome caixa'}.`);
+  else if(D.margemContribuicaoPct!=null&&D.margemContribuicaoPct<10)dreTx.push('A margem de contribuição ficou muito baixa (abaixo de 10%), então o ponto de equilíbrio não faz sentido neste período. Antes de qualquer outra ação, é preciso entender por que as compras de mercadoria ficaram tão perto do faturamento: compra para estoque, vendas que não passaram pelo App/PDV, compras de outras unidades lançadas aqui ou preço de venda curto.');
+  if(est('Compras de mercadoria').pctFat>75)dreTx.push(`Compras de mercadoria representaram ${pc(est('Compras de mercadoria').pctFat)} do faturamento. Em distribuição de pães e insumos, o saudável costuma ficar entre 60% e 72%. Se não houve compra extra para estoque, revise preços de venda e negociação com fornecedores.`);
+  if(est('Fixas').pctFat)dreTx.push(`Despesas fixas: ${pc(est('Fixas').pctFat)} do faturamento ${est('Fixas').pctFat>25?'— acima do que costuma ser saudável (até 20-25%)':'— dentro de uma faixa saudável'}.`);
+  dreTx.forEach(t=>par(t));
+  nota('Regime de vencimento: o DRE usa a data de vencimento das contas no Bling. Para um DRE contábil oficial, peça à contabilidade o DRE por competência; este serve para decisões do dia a dia.');
+
+  /* ---------- VENDAS ---------- */
+  prog('Montando o relatório… vendas');
+  titulo('Vendas','Ritmo das vendas no período, dias mais fortes e evolução mês a mês.');
+  kpis([{l:'Por dia (média)',v:R(fatDia),s:dias+' dias no período'},{l:'Projeção 30 dias',v:Rk(proj30),s:'No ritmo do período'},{l:'Média mensal (3 meses)',v:Rk(d.fatMensal),s:'Base para as metas'},{l:'Canais',v:Object.keys(A.canais||{}).join(' + ')||'-',s:Object.entries(A.canais||{}).map(([k,v])=>k+' '+pc(v/fat*100)).join(' · ')}]);
+  sub('Vendas por dia',66);
+  await grafico({type:d.serieDias.length>62?'line':'bar',data:{labels:d.serieDias.map(x=>x.dia.slice(8)+'/'+x.dia.slice(5,7)),datasets:[{data:d.serieDias.map(x=>x.valor),backgroundColor:'#2563eb',borderColor:'#2563eb',borderRadius:4,pointRadius:0}]},options:{scales:{y:eixoR,x:{...eixoX,ticks:{font:{size:16},maxRotation:90,autoSkip:true,maxTicksLimit:31}}}}},62);
+  const sm=d.semana.slice().sort((a,b)=>b.media-a.media);
+  sub('Média por dia da semana',59);
+  await grafico({type:'bar',data:{labels:d.semana.map(x=>x.dia),datasets:[{data:d.semana.map(x=>x.media),backgroundColor:d.semana.map(x=>x.dia===sm[0].dia?'#16a34a':'#93b4f5'),borderRadius:6}]},options:{scales:{y:eixoR,x:eixoX}}},55);
+  par(`O melhor dia é ${sm[0].dia} (média de ${R(sm[0].media)}); o mais fraco com vendas é ${(sm.filter(s=>s.media>0).pop()||sm[0]).dia}. Dias fracos são bons para visitas de prospecção, entrega de amostras e cobrança — o time fica livre da rota cheia.`);
+  if(d.serieMeses.length>1){sub('Faturamento por mês',59);await grafico({type:'bar',data:{labels:d.serieMeses.map(x=>x.mes.slice(5)+'/'+x.mes.slice(2,4)),datasets:[{data:d.serieMeses.map(x=>x.valor),backgroundColor:'#0b2a7a',borderRadius:6}]},options:{scales:{y:eixoR,x:eixoX}}},55);
+    par('O mês corrente aparece parcial (até hoje). Os registros do App começam em novembro/2026; meses anteriores podem ter vendas que não passaram pelo App.',{sz:9,cor:[90,90,90]})}
+  sub('Melhores dias do período',34);tabela(['Dia','Vendido'],d.topDias.map(x=>[br(x.dia)+' · '+new Date(x.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}),R(x.valor)]),{ws:[120,58]});
+
+  /* ---------- PRODUTOS ---------- */
+  prog('Montando o relatório… produtos');
+  titulo('Produtos, curva ABC e margens','O que mais vendemos, quanto ganhamos em cada produto e onde a margem está apertada.');
+  kpis(['A','B','C'].map(k=>({l:'Curva '+k,v:d.abc[k].n+' produtos',s:Rk(d.abc[k].receita)+' · '+pc(fat?d.abc[k].receita/fat*100:0),fundo:k==='A'?[220,252,231]:undefined})).concat([{l:'Lucro bruto estimado',v:Rk(A.lucroBruto),s:'Margem '+pc(A.margemPct)}]));
+  await grafico({type:'doughnut',data:{labels:['Curva A','Curva B','Curva C'],datasets:[{data:['A','B','C'].map(k=>d.abc[k].receita),backgroundColor:['#16a34a','#f59e0b','#94a3b8']}]},options:{plugins:{legend:{display:true,position:'right',labels:{font:{size:22}}}}}},55,120);
+  par(`Os ${d.abc.A.n} produtos da curva A fazem 80% do faturamento: são os que nunca podem faltar no estoque, merecem o melhor preço de compra e devem estar em toda visita. Os da curva C (${d.abc.C.n} produtos, ${pc(fat?d.abc.C.receita/fat*100:0)} das vendas) podem ser comprados sob encomenda, liberando caixa e espaço.`);
+  sub('Os 15 que mais venderam');
+  tabela(['','Produto','Qtd','Vendido','Margem'],prods.slice(0,15).map(p=>[p.abc,p.nome,(+p.qtd).toLocaleString('pt-BR'),R(p.receita),pc(p.margemPct)]),{ws:[9,95,18,32,24],al:['l','l','r','r','r']});
+  if(melhoresM.length){sub('Quem mais deu lucro (R$)');tabela(['Produto','Vendido','Lucro','Margem'],melhoresM.map(p=>[p.nome,R(p.receita),R(p.margem),pc(p.margemPct)]),{ws:[96,30,30,22]})}
+  if(piores.length){sub('Menores margens — revisar preço ou custo');tabela(['Produto','Custo un.','Vendido','Margem'],piores.map(p=>[p.nome,R(p.custoUn),R(p.receita),pc(p.margemPct)]),{ws:[96,28,32,22],destaque:k=>piores[k].margemPct<10?[254,242,242]:null});
+    par('Produto com margem abaixo de 15% quase não paga o frete e a entrega. Ajuste o preço na tabela, negocie o custo ou use como produto de entrada (sempre acompanhado de um item de margem alta).')}
+  if((d.custosSuspeitos||[]).length)alerta('Custos que parecem errados no Bling (custo maior que o dobro do preço de venda): '+d.custosSuspeitos.map(x=>x.nome).join('; ')+'. Eles ficaram fora da margem até serem corrigidos.');
+  if(A.cobertura<80)nota(`Só ${pc(A.cobertura)} das vendas têm custo cadastrado. Quanto mais produtos com custo (lançando as compras pelo Estoque do App, com preço), mais precisa fica a margem.`);
+
+  /* ---------- CLIENTES ---------- */
+  prog('Montando o relatório… clientes');
+  titulo('Clientes','Quem compra, quem entrou, quem parou e quem pode começar a comprar.');
+  kpis([{l:'Comprando no período',v:String(cl.ativos),s:vtx(cl.ativos,cl.ativosAnt)},{l:'Novos',v:String(cl.novos.length),s:'1ª compra no período'},{l:'Pararam',v:String(cl.pararam.length),s:'Compravam nos 90 dias antes'},{l:'Em potencial',v:String(cl.nuncaCompraram.length+cl.pendentes.length),s:'Cadastrados sem compra'}]);
+  const conc=cl.melhores.slice(0,10).reduce((s,c)=>s+c.faturamento,0);
+  par(`Os 10 maiores clientes somam ${R(conc)} (${pc(fat?conc/fat*100:0)} do faturamento). ${fat&&conc/fat>0.5?'É uma concentração alta: perder um deles pesa muito. Vale ter contato próximo com cada um e trazer clientes novos para diluir o risco.':'A concentração está equilibrada.'}`);
+  sub('Melhores clientes');tabela(['Cliente','Cidade','Pedidos','Comprou','Antes'],cl.melhores.slice(0,20).map(c=>[c.nome,c.cidade,String(c.pedidos),R(c.faturamento),R(c.anterior)]),{ws:[66,34,18,30,30]});
+  if(cl.pararam.length){sub('Pararam de comprar — recuperar');tabela(['Cliente','Cidade','Última compra','Média/mês','Telefone'],cl.pararam.slice(0,25).map(c=>[c.nome,c.cidade,br(c.ultima),R(c.mediaMensal),c.telefone]),{ws:[58,30,26,30,34]});
+    par(`Recuperar esses clientes vale cerca de ${R(cl.pararam.reduce((s,c)=>s+c.mediaMensal,0))} por mês. Roteiro sugerido: ligar, entender o motivo (preço, atendimento, entrega, concorrente), oferecer amostra do produto que ele mais comprava e uma condição de retorno.`)}
+  if(cl.emQueda.length){sub('Compraram menos que antes');tabela(['Cliente','Agora','Antes','Queda'],cl.emQueda.slice(0,15).map(c=>[c.nome,R(c.atual),R(c.anterior),pc((1-c.atual/c.anterior)*100)]),{ws:[90,30,30,28]})}
+  if(cl.novos.length){sub('Novos clientes');tabela(['Cliente','Cidade','1ª compra','Comprou'],cl.novos.slice(0,25).map(c=>[c.nome,c.cidade,br(c.primeira),R(c.faturamento)]),{ws:[70,40,30,38]})}
+  if(cl.nuncaCompraram.length){sub('Em potencial — cadastrados que nunca compraram');par(`${cl.nuncaCompraram.length} clientes já têm cadastro e tabela de preço no App mas nunca compraram. São os mais fáceis de ativar: o vendedor pode visitar com amostra e já tirar o primeiro pedido no App.`);
+    tabela(['Cliente','Cidade','Cadastro','Telefone'],cl.nuncaCompraram.slice(0,30).map(c=>[c.nome,c.cidade,br(c.criado),c.telefone]),{ws:[70,40,28,40]})}
+
+  /* ---------- VENDEDORES ---------- */
+  prog('Montando o relatório… vendedores');
+  titulo('Vendedores','Desempenho de cada vendedor e do caixa no período.');
+  await grafico({type:'bar',data:{labels:d.vendedores.map(v=>v.nome),datasets:[{label:'Período',data:d.vendedores.map(v=>v.faturamento),backgroundColor:'#2563eb',borderRadius:6},{label:'Comparação',data:d.vendedores.map(v=>v.anterior),backgroundColor:'#f5d23e',borderRadius:6}]},options:{plugins:{legend:{display:true,labels:{font:{size:20}}}},scales:{y:eixoR,x:eixoX}}},62);
+  tabela(['Vendedor','Faturamento','Pedidos','Clientes','Ticket','Comparação'],d.vendedores.map(v=>[v.nome,R(v.faturamento),String(v.pedidos),String(v.clientes),R(v.ticket),R(v.anterior)]),{ws:[44,30,18,18,30,38]});
+  par('Use o ticket médio de cada vendedor para combinar metas individuais: quem tem ticket baixo pode trabalhar o mix (incluir um produto da curva A ou um molho/insumo por pedido); quem tem poucos clientes pode focar em ativar os cadastrados que nunca compraram da sua região.');
+
+  /* ---------- DESPESAS ---------- */
+  prog('Montando o relatório… despesas');
+  titulo('Despesas','Fixas, variáveis, compras de mercadoria e demais — com comparação e média dos períodos anteriores.');
+  kpis(E.map(e=>({l:e.tipo==='Fixas'?'Despesas fixas':e.tipo==='Variáveis'?'Despesas variáveis':e.tipo==='Demais'?'Demais despesas':e.tipo,v:Rk(e.atual),s:pc(e.pctFat)+' das vendas · média '+Rk(e.media)})));
+  const es=E.filter(e=>e.atual>0);if(es.length)await grafico({type:'doughnut',data:{labels:es.map(e=>e.tipo),datasets:[{data:es.map(e=>e.atual),backgroundColor:['#f59e0b','#ef4444','#0b2a7a','#94a3b8']}]},options:{plugins:{legend:{display:true,position:'right',labels:{font:{size:22}}}}}},55,120);
+  sub('Por grupo');tabela(['Grupo','Tipo','Período','Comparação','Média 3 per.'],d.despesas.grupos.filter(g=>g.atual||g.media).map(g=>[g.grupo,g.tipo,R(g.atual),R(g.anterior),R(g.media)]),{ws:[58,34,30,28,28],destaque:k=>{const g=d.despesas.grupos.filter(g=>g.atual||g.media)[k];return g&&g.media&&g.atual>g.media*1.2&&g.atual>150?[254,242,242]:null}});
+  par('Linhas em vermelho: gasto mais de 20% acima da média dos períodos anteriores. Os grupos são reconhecidos pela categoria, pelo histórico e pelo favorecido no Bling — lançar sempre com categoria deixa a análise mais precisa.',{sz:9,cor:[90,90,90]});
+  if(d.despesas.contatos.length){sub('Maiores favorecidos');tabela(['Favorecido','Valor'],d.despesas.contatos.slice(0,12).map(c=>[c.nome,R(c.valor)]),{ws:[130,48]})}
+  const g=nm=>(d.despesas.grupos.find(x=>x.grupo===nm)||{atual:0}).atual;
+  const dicasD=[];if(g('Combustível'))dicasD.push(`Combustível: ${R(g('Combustível'))} (${pc(fat?g('Combustível')/fat*100:0)} das vendas). Rotas mais cheias, entregas da mesma cidade no mesmo dia e pedido mínimo por cidade reduzem esse custo.`);
+  if(g('Pedágio'))dicasD.push(`Pedágio: ${R(g('Pedágio'))}. Concentre cidades com pedágio em 1-2 dias por semana e compare rotas alternativas no mapa do romaneio.`);
+  if(g('Alimentação'))dicasD.push(`Alimentação na rua: ${R(g('Alimentação'))}. Uma ajuda de custo fixa por dia de rota dá previsibilidade e costuma sair mais barata.`);
+  if(g('Manutenção de veículos'))dicasD.push(`Manutenção: ${R(g('Manutenção de veículos'))}. Manutenção preventiva programada (óleo, pneus, freios) evita parada da van em dia de entrega.`);
+  if(g('Energia, água, internet e telefone'))dicasD.push(`Energia, água e internet: ${R(g('Energia, água, internet e telefone'))}. Vale checar a conta de energia (câmaras/freezers ligados sem necessidade, tarifa) e renegociar planos de internet/celular.`);
+  if(dicasD.length){sub('Onde dá para economizar');bullets(dicasD)}
+
+  /* ---------- FINANCIAMENTOS ---------- */
+  prog('Montando o relatório… financiamentos');
+  titulo('Financiamentos e empréstimos','Quanto está comprometido por mês, quando cada um termina e quanto volta para o caixa.');
+  if(f.compromissos.length){
+    kpis([{l:'Comprometido por mês',v:Rk(totFin),s:pc(d.fatMensal?totFin/d.fatMensal*100:0)+' do faturamento médio',fundo:[224,234,255]},{l:'Saldo devedor',v:Rk(f.compromissos.reduce((s,c)=>s+c.restante,0)),s:f.compromissos.length+' compromisso(s)'},{l:'Último termina em',v:br(f.compromissos.map(c=>c.ultima).sort().pop()),s:'Depois disso: +'+Rk(totFin)+'/mês'}]);
+    tabela(['Credor','Parcela','Faltam','Termina','Saldo','Libera/mês'],f.compromissos.map(c=>[c.nome+(c.categoria?' ('+c.categoria+')':''),R(c.valorParcela),String(c.parcelas),br(c.ultima),R(c.restante),R(c.mensal)+' ('+pc(c.pctFaturamento)+')']),{ws:[52,24,15,22,30,35]});
+    // linha do tempo: caixa liberado acumulado
+    const fins=f.compromissos.slice().sort((a,b)=>a.ultima.localeCompare(b.ultima));let ac=0;
+    await grafico({type:'line',data:{labels:fins.map(c=>br(c.ultima).slice(3)+' '+c.nome.split(' ')[0]),datasets:[{data:fins.map(c=>ac+=c.mensal),borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.15)',fill:true,stepped:true,pointRadius:6}]},options:{scales:{y:eixoR,x:eixoX}}},55);
+    par('O gráfico mostra quanto dinheiro por mês volta para o caixa à medida que cada compromisso termina. Esse valor pode virar reserva de emergência, capital de giro para comprar melhor dos fornecedores ou amortização antecipada (quando os juros forem altos).');
+    fins.forEach(c=>bullets([`${c.nome}: ${c.parcelas} parcela(s) de ${R(c.valorParcela)}, termina em ${br(c.ultima)} (~${c.mesesRestantes} meses). Ao acabar, sobram ${R(c.mensal)}/mês (${pc(c.pctFaturamento)} do faturamento).`]));
+  }else par('Nenhum financiamento ou empréstimo em aberto encontrado nas contas a pagar do Bling.');
+
+  /* ---------- CAIXA ---------- */
+  prog('Montando o relatório… caixa');
+  titulo('Caixa: receber e pagar','O que está atrasado e o que entra e sai nos próximos 30 dias.');
+  kpis([{l:'A receber vencido',v:Rk(f.totalAtrasado),s:f.atrasados.length+' título(s)',fundo:f.totalAtrasado?[254,226,226]:undefined,cv:f.totalAtrasado?VM:AZ},{l:'Entra em 30 dias',v:Rk(f.aReceber30),s:'Contas a receber'},{l:'Sai em 30 dias',v:Rk(f.aPagar30),s:'Contas a pagar'},{l:'Saldo previsto 30d',v:Rk(f.aReceber30-f.aPagar30),s:'Sem contar vendas novas'}]);
+  if(f.pagarVencido)alerta(`Há ${R(f.pagarVencido)} em contas a pagar vencidas no Bling. Se já foram pagas, dê baixa no Bling para o caixa e o DRE ficarem corretos.`);
+  if(f.atrasados.length){sub('Títulos a receber vencidos');tabela(['Cliente','Venceu','Dias','Valor','Telefone'],f.atrasados.slice(0,30).map(t=>[t.nome,br(t.vencimento),String(t.dias),R(t.valor),t.telefone]),{ws:[62,24,14,32,46]});
+    par('Rotina de cobrança sugerida: 1 dia de atraso → lembrete educado pelo WhatsApp com o PIX; 7 dias → ligação; 15 dias → suspender venda a prazo até regularizar; 30 dias → negociação formal. O Financeiro do App já envia a cobrança com o link do PIX/boleto.')}
+
+  /* ---------- ESTOQUE ---------- */
+  prog('Montando o relatório… estoque');
+  titulo('Estoque e perdas','Dinheiro parado no estoque, risco de faltar produto e perdas lançadas.');
+  kpis([{l:'Estoque a custo',v:Rk(vCusto),s:'Saldo do Bling x custo'},{l:'Estoque a preço de venda',v:Rk(vVenda),s:'Potencial de venda'},{l:'Lucro potencial',v:Rk(vVenda-vCusto),s:'Venda - custo'},{l:'Perdas no período',v:Rk(perdaTot),s:pc(fat?perdaTot/fat*100:0)+' das vendas'}]);
+  const risco=prods.filter(p=>p.abc==='A').map(p=>{const s=saldos.find(x=>String(x.id)===String(p.id)),sd=s?+s.saldo||0:0,pd=p.qtd/dias;return {nome:p.nome,saldo:sd,dias:pd?sd/pd:null}}).sort((a,b)=>(a.dias??1e9)-(b.dias??1e9));
+  if(risco.length){sub('Curva A — quantos dias o estoque aguenta');tabela(['Produto','Saldo','Dura (dias)'],risco.map(r=>[r.nome,(+r.saldo).toLocaleString('pt-BR'),r.dias==null?'-':(Math.round(r.dias*10)/10).toLocaleString('pt-BR')]),{ws:[120,28,30],destaque:k=>risco[k].dias!=null&&risco[k].dias<3?[254,242,242]:null});
+    par('Produtos da curva A com menos de 3 dias de estoque (em vermelho) devem entrar na próxima ordem de compra. Pães têm validade curta: o ideal é estoque para 2 a 4 dias de venda, comprando com frequência.')}
+  if((d.perdas||[]).length){sub('Perdas lançadas');tabela(['Data','Produto','Qtd','Valor','Motivo'],d.perdas.map(x=>[br(x.dia),x.produto,String(x.qtd),x.semCusto?'sem custo':R(x.valor),x.motivo]),{ws:[22,60,14,26,56]})}
+
+  /* ---------- DIAGNÓSTICO + MAPA DE PRIORIDADES ---------- */
+  prog('Montando o relatório… plano');
+  titulo('Diagnóstico e mapa de prioridades','Por onde seguir: o que resolver primeiro, ordenado pelo impacto no caixa e no resultado.');
+  const pri=[];
+  if(D.margemContribuicaoPct!=null&&D.margemContribuicaoPct<20&&d.despesas.total>0)pri.push({t:'Recuperar a margem de contribuição',p:'Alta',por:`Margem de ${pc(D.margemContribuicaoPct)}: sobra pouco de cada venda para pagar as fixas.`,ac:['Conferir no Bling se as compras do período foram para estoque ou de outras unidades (Jundiaí/Piracicaba) e separar.','Rever preço de venda dos produtos com margem abaixo de 15% (lista na seção Produtos).','Negociar preço/prazo com os fornecedores da curva A.'],meta:'Margem de contribuição acima de 25%',ind:'DRE → margem de contribuição'});
+  if(D.resultado<0)pri.push({t:'Voltar ao resultado positivo',p:'Alta',por:`O período fechou em ${R(D.resultado)}.`,ac:['Atacar primeiro margem e compras (item acima).','Congelar despesas fixas novas até o resultado virar.','Acompanhar o DRE semanalmente pelo App.'],meta:'Resultado mensal positivo',ind:'DRE → resultado'});
+  if(f.totalAtrasado>0)pri.push({t:'Cobrar os atrasados',p:'Alta',por:`${R(f.totalAtrasado)} vencidos em ${f.atrasados.length} título(s): é dinheiro já vendido que não entrou.`,ac:['Cobrar pelo WhatsApp com PIX (Financeiro do App), começando pelos mais antigos.','Suspender venda a prazo para quem tem atraso acima de 15 dias.'],meta:'Zerar atrasos acima de 15 dias',ind:'Caixa → a receber vencido'});
+  if(f.pagarVencido>0)pri.push({t:'Organizar contas a pagar no Bling',p:'Média',por:`${R(f.pagarVencido)} aparecem vencidos no Bling.`,ac:['Dar baixa no que já foi pago.','Renegociar o que realmente está em atraso.'],meta:'Nenhuma conta vencida sem baixa',ind:'Caixa → contas a pagar vencidas'});
+  if(A.cobertura<80)pri.push({t:'Cadastrar o custo de todos os produtos',p:'Média',por:`Só ${pc(A.cobertura)} das vendas têm custo; a margem real pode estar escondida.`,ac:['Lançar as compras pelo Estoque do App, com preço.','Corrigir custos errados no Bling (lista na seção Produtos).'],meta:'Custo em 95% das vendas',ind:'Produtos → cobertura de custo'});
+  if(cl.pararam.length||cl.nuncaCompraram.length)pri.push({t:'Reativar e ativar clientes',p:'Média',por:`${cl.pararam.length} pararam de comprar e ${cl.nuncaCompraram.length} cadastrados nunca compraram.`,ac:['Lista de recuperação para cada vendedor (seção Clientes).','Visita com amostra nos dias de venda mais fracos.','Meta individual de clientes ativados por mês.'],meta:`+${Math.min(cl.nuncaCompraram.length,10)} clientes ativos no próximo mês`,ind:'Clientes → comprando no período'});
+  if(est('Fixas').pctFat>20)pri.push({t:'Reduzir despesas fixas',p:'Média',por:`Fixas em ${pc(est('Fixas').pctFat)} do faturamento.`,ac:['Revisar contratos (energia, internet, sistemas, seguros).','Avaliar aluguéis e estruturas que não geram venda.'],meta:'Fixas abaixo de 20% do faturamento',ind:'Despesas → fixas'});
+  if(g('Combustível')+g('Pedágio')>0)pri.push({t:'Rotas mais eficientes',p:'Média',por:`Combustível e pedágio somaram ${R(g('Combustível')+g('Pedágio'))}.`,ac:['Agrupar cidades por dia da semana.','Pedido mínimo por cidade/rota.','Usar a ordem de rota do App em todo romaneio.'],meta:'Combustível + pedágio abaixo de 3% das vendas',ind:'Despesas → combustível e pedágio'});
+  pri.push({t:'Crescer vendas com o mix da curva A',p:'Contínua',por:'Os produtos A fazem 80% do faturamento.',ac:['Oferecer 1 produto A extra em cada pedido (up-sell do App).','Nunca deixar faltar produto A (seção Estoque).'],meta:'Ticket médio +5%',ind:'Resumo → ticket médio'});
+  pri.forEach((x,i)=>{espaco(34);doc.setFillColor(...(x.p==='Alta'?VM:x.p==='Média'?[217,119,6]:AZ2));doc.roundedRect(MG,y-4.5,7,7,1.5,1.5,'F');setF(11,1,[255,255,255]);doc.text(String(i+1),MG+3.5,y+0.6,{align:'center'});
+    setF(11.5,1,AZ);doc.text(P(x.t),MG+10,y);setF(8,1,x.p==='Alta'?VM:[120,120,120]);doc.text(P('Prioridade '+x.p),W-MG,y,{align:'right'});y+=5.5;
+    par('Por quê: '+x.por,{x:MG+10,w:LW-10,sz:9.5,after:1});x.ac.forEach(a=>{setF(9.5,0);const l=doc.splitTextToSize(P('- '+a),LW-14);espaco(l.length*4.6);doc.text(l,MG+12,y);y+=l.length*4.6});
+    setF(9,1,VD);espaco(5);doc.text(P('Meta: '+x.meta+'   ·   Indicador: '+x.ind),MG+10,y+1);y+=8});
+
+  /* ---------- PLANEJADOR 30-60-90 ---------- */
+  titulo('Planejador 30-60-90 dias','Plano de ação para imprimir e acompanhar. Preencha o responsável e marque o que foi feito.');
+  const hoje=new Date(),dt=n=>{const x=new Date(hoje);x.setDate(x.getDate()+n);return x.toLocaleDateString('pt-BR')};
+  const fases=[[`Primeiros 30 dias (até ${dt(30)})`,pri.filter(x=>x.p==='Alta').flatMap(x=>x.ac.slice(0,2)).concat(['Revisar este relatório com a equipe e definir responsáveis.'])],
+               [`31 a 60 dias (até ${dt(60)})`,pri.filter(x=>x.p==='Média').flatMap(x=>x.ac.slice(0,2))],
+               [`61 a 90 dias (até ${dt(90)})`,pri.filter(x=>x.p==='Contínua').flatMap(x=>x.ac).concat(['Gerar um novo relatório e comparar com este.','Ajustar as metas do próximo trimestre.'])]];
+  fases.forEach(([nome,acs])=>{if(!acs.length)return;sub(nome);tabela(['OK','Ação','Responsável','Prazo'],acs.map(a=>['[  ]',a,'________________','____/____']),{ws:[12,104,38,24],al:['l','l','l','l'],rh:7})});
+  sub('Metas do próximo mês');
+  tabela(['Meta','Valor','Como chegar'],d.metas.map(m=>[m.titulo,/clientes/i.test(m.titulo)?String(m.valor):/inadimpl/i.test(m.titulo)?'R$ 0':R(m.valor),m.texto]),{ws:[48,30,100],al:['l','r','l']});
+  sub('Acompanhamento semanal');
+  tabela(['Semana','Faturamento','Pedidos','Ticket','Clientes','Atrasados','Obs.'],[1,2,3,4,5,6,7,8,9,10,11,12,13].map(n=>['Sem. '+n,'','','','','','']),{ws:[20,28,20,22,22,24,42],rh:7.5});
+  nota('Gere este relatório todo mês (Análises → Salvar em PDF) e compare com o anterior. O que se mede melhora.');
+
+  /* ---------- SUMÁRIO ---------- */
+  doc.setPage(pagSum);y=22;cabPag();doc.setFillColor(...AZ);doc.rect(MG,y-6,3,12,'F');setF(17,1,AZ);doc.text('Sumário',MG+6,y+2);y+=16;
+  secoes.forEach((s,i)=>{setF(11,0,[30,30,30]);const tx=P((i+1)+'. '+s.t);doc.text(tx,MG,y);const wt=doc.getTextWidth(tx);setF(11,1,AZ);doc.text(String(s.pag),W-MG,y,{align:'right'});
+    doc.setDrawColor(200);doc.setLineDashPattern([0.5,1],0);doc.line(MG+wt+2,y,W-MG-8,y);doc.setLineDashPattern([],0);doc.link(MG,y-5,LW,7,{pageNumber:s.pag});y+=9});
+  y+=6;nota('Clique em um item para ir direto à seção. Comece pelo Resumo executivo e pelo Mapa de prioridades; as outras seções explicam os detalhes.');
+
+  /* ---------- rodapé ---------- */
+  const n=doc.getNumberOfPages();for(let k=2;k<=n;k++){doc.setPage(k);setF(7.5,0,[130,130,130]);doc.text(P('Página '+k+' de '+n),W-MG,H-8,{align:'right'});doc.text(P('Damião Pães · App Damião'),MG,H-8)}
+  const nome='mapa_empresa_'+d.periodo.de+'_a_'+d.periodo.ate+'.pdf',blob=doc.output('blob'),fl=new File([blob],nome,{type:'application/pdf'});
+  if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[fl]})){try{await navigator.share({files:[fl],title:'Mapa e Planejador da Empresa'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  doc.save(nome);toast('Relatório salvo: '+nome);
 }
 
 async function vAnalises(){
   const mesAtual=new Date().toLocaleDateString('sv-SE').slice(0,7),mesAnt=(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.toLocaleDateString('sv-SE').slice(0,7)})();
   M().innerHTML=`<div class="ph"><div><h1>Análises</h1><p>Vendas, margens, clientes, vendedores, despesas e financiamentos, com alertas, dicas e metas. Despesas e contas vêm do Bling.</p></div>
-    <div class="toolbar"><button class="btn o sm" id="ansync">Atualizar dados do Bling</button><button class="btn sm" id="anpdf">Salvar em PDF</button><button class="btn o sm" id="anprint">Imprimir</button></div></div>
+    <div class="toolbar"><button class="btn o sm" id="ansync">Atualizar dados do Bling</button><button class="btn sm" id="anpdf">Relatório completo (PDF)</button><button class="btn o sm" id="anprint">Imprimir</button></div></div>
     <div class="card" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
       <div class="field"><label for="antipo">Período</label><select class="inp" id="antipo">
         <option value="mes">Mês atual</option><option value="mesant">Mês anterior</option><option value="d30">Últimos 30 dias</option><option value="d60">Últimos 60 dias</option><option value="d90">Últimos 90 dias</option><option value="d120">Últimos 120 dias</option><option value="m6">Últimos 6 meses</option><option value="ano">Último ano</option><option value="mesames">Comparar um mês com outro</option><option value="pers">Personalizado</option></select></div>
