@@ -1312,7 +1312,8 @@ async function vAnalises(){
     const totFin=f.compromissos.reduce((s,c)=>s+c.mensal,0);
     const prods=d.produtos,comMargem=prods.filter(p=>p.margemPct!=null);
     const estoqueBox='<div id="anest"><div class="empty" style="padding:14px"><b>Carregando o estoque do Bling…</b></div></div>';
-    $('#anbody').innerHTML=`<div style="font-size:13px;color:var(--muted)"><b>${esc(nome)}</b> · ${br(d.periodo.de)} a ${br(d.periodo.ate)} (${d.periodo.dias} dias) comparado com ${br(d.comparacao.de)} a ${br(d.comparacao.ate)} · ${sync}</div>
+    const semPagar=/pagar: Bling 403/.test(d.sync.erro||'');
+    $('#anbody').innerHTML=`${semPagar?'<div class="msg bad" style="margin-bottom:10px"><b>Despesas e financiamentos ainda vazios:</b> falta liberar no Bling a permissão “Contas a pagar” (e “Categorias financeiras”) do aplicativo PDV Damião. Assim que liberar, os dados aparecem em até 15 minutos.</div>':''}<div style="font-size:13px;color:var(--muted)"><b>${esc(nome)}</b> · ${br(d.periodo.de)} a ${br(d.periodo.ate)} (${d.periodo.dias} dias) comparado com ${br(d.comparacao.de)} a ${br(d.comparacao.ate)} · ${sync}</div>
     <nav class="an-nav" aria-label="Seções da análise">${[['anres','Resumo'],['anven','Vendas'],['anpro','Produtos'],['ancli','Clientes'],['anvdd','Vendedores'],['andes','Despesas'],['anfin','Financiamentos'],['anatr','Atrasos'],['anestq','Estoque e perdas'],['anmet','Metas']].map(([i,t])=>`<a href="#${i}" data-ir="${i}">${t}</a>`).join('')}</nav>
     <section class="an-sec" id="anres"><h2>Resumo</h2><div class="kpis">
       ${kpi('Faturamento',R$(A.faturamento),anDelta(A.faturamento,B.faturamento)+' antes '+R$(B.faturamento),'hl')}
