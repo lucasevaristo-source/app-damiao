@@ -1017,7 +1017,7 @@ function iniciarPainel(){
   setTimeout(preCarregar,0);
   const MOT=ME.papel==='motorista',OPR=OPER();
   const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
-    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Preços e promoções',ICON.promo],['banners','Banners e promoções',ICON.loja],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['analises','Análises',ICON.dash],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
+    .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Marketing',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['analises','Análises',ICON.dash],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
   <div class="adm"><aside class="side" id="side"><div class="top"><img src="${LOGO}" alt="Damião Burguer Shop"><div class="who"><b>${esc(ME.nome)}</b>${esc(ME.papelNome)}</div></div>
@@ -1037,7 +1037,7 @@ function iniciarPainel(){
 function iniciarLojaEquipe(){ // equipe vê a loja com o preço padrão
   iniciarLoja().then(()=>{const h=$('.shop-h .wrap');const b=document.createElement('button');b.className='hbtn';b.innerHTML=ICON.dash+'<span>Voltar ao painel</span>';b.onclick=iniciarPainel;h.insertBefore(b,h.children[1])});
 }
-function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',compras:'Compras',analises:'Análises',banners:'Banners e promoções',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Preços e promoções'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,compras:vCompras,analises:vAnalises,banners:vBanners,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
+function abrirView(){NAV++;if(VIEW!=='rotas')pararRastreio();$('#mtit').textContent=({rotas:'Rotas',rotasEditar:'Rotas',dashboard:'Dashboard',pedidos:'Pedidos',novo:'Novo pedido',clientes:'Clientes',produtos:'Produtos',tabelas:'Tabelas de preço',usuarios:'Usuários',config:'Configurações',estoque:'Estoque',catalogo:'Catálogo PDF',compras:'Compras',analises:'Análises',relatorios:'Relatórios',relvendas:'Relatório de vendas',financeiro:'Financeiro',cadastros:'Cadastros',precos:'Marketing'})[VIEW];({estoque:vEstoque,rotas:vRotas,rotasEditar:vRotas,dashboard:vDashboard,pedidos:vPedidos,novo:vNovo,clientes:vClientes,produtos:vProdutos,tabelas:vTabelas,usuarios:vUsuarios,config:vConfig,catalogo:vCatalogo,compras:vCompras,analises:vAnalises,banners:vBanners,relatorios:vRelatorios,relvendas:vRelVendas,financeiro:vFinanceiro,cadastros:vCadastros,precos:vPrecos})[VIEW]()}
 const M=()=>$('#main');
 
 /* ---- dashboard ---- */
@@ -1781,8 +1781,9 @@ async function bnArte(o,w,h){
     bloco(pad,topo,w-pad*2,h-topo-pad-(logo?w*.1:0),w*.085,!foto)}
   return c.toDataURL('image/jpeg',0.88);
 }
-async function vBanners(){
-  M().innerHTML=`<div class="ph"><div><h1>Banners e promoções</h1><p>Imagens da loja: carrossel da página inicial (até 5), faixa, topo das categorias, carrinho e aviso ao abrir o App. Cada banner pode levar a um produto, a uma categoria ou a um link.</p></div>
+async function vBanners(alvo){
+  if(!alvo){PRC_ABA='banners';VIEW='precos';return abrirView()}
+  alvo.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 12px"><p style="margin:0;font-size:13.5px;color:var(--muted)">Carrossel da página inicial (até 5), faixa, topo das categorias, carrinho e aviso ao abrir o App. Cada banner pode levar a um produto, a uma categoria ou a um link.</p>
     <div class="toolbar"><button class="btn" id="bnnovo">Novo banner</button><a class="btn o" href="./" target="_blank" rel="noopener">Ver a loja</a></div></div><div id="bncorpo"><div class="empty"><b>Carregando…</b></div></div>`;
   let L=[],cat={produtos:[],categorias:[]};carregarFotos();
   const carregar=async()=>{try{[L,cat]=await Promise.all([apiRede('bannersListar',{},true),api('catalogoLoja',{},true).catch(()=>cat)])}catch(e){$('#bncorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}desenhar()};
@@ -2240,11 +2241,12 @@ async function cadLista(aba){
 }
 
 /* ---- Preços: cupons, regras comerciais e up-sell ---- */
-let PRC_ABA='cupons';
+let PRC_ABA='';
 async function vPrecos(){
-  M().innerHTML=`<div class="ph"><div><h1>Preços e promoções</h1><p>Cupons de desconto, regras comerciais dos pedidos e sugestões de up-sell na loja.</p></div></div>
-  <div class="fin-abas" role="tablist"><button role="tab" data-pa="cupons">Cupons de desconto</button><button role="tab" data-pa="regras">Regras comerciais</button><button role="tab" data-pa="upsell">Up-sell</button></div><div id="prccorpo"><div class="empty"><b>Carregando…</b></div></div>`;
-  const abrir=a=>{PRC_ABA=a;$$('[data-pa]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pa===a));({cupons:prcCupons,regras:prcRegras,upsell:prcUpsell})[a]()};
+  const comBanners=GESTAO();if(!PRC_ABA||(PRC_ABA==='banners'&&!comBanners))PRC_ABA=comBanners?'banners':'cupons';
+  M().innerHTML=`<div class="ph"><div><h1>Marketing</h1><p>Banners da loja, cupons de desconto, regras comerciais dos pedidos e sugestões de up-sell.</p></div></div>
+  <div class="fin-abas" role="tablist">${comBanners?'<button role="tab" data-pa="banners">Banners e aviso</button>':''}<button role="tab" data-pa="cupons">Cupons de desconto</button><button role="tab" data-pa="regras">Regras comerciais</button><button role="tab" data-pa="upsell">Up-sell</button></div><div id="prccorpo"><div class="empty"><b>Carregando…</b></div></div>`;
+  const abrir=a=>{PRC_ABA=a;$$('[data-pa]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pa===a));({cupons:prcCupons,regras:prcRegras,upsell:prcUpsell,banners:()=>vBanners($('#prccorpo'))})[a]()};
   $$('[data-pa]').forEach(b=>b.onclick=()=>abrir(b.dataset.pa));abrir(PRC_ABA);
 }
 const brN=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
