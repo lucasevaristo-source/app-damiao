@@ -102,6 +102,8 @@ table.t{width:100%;border-collapse:collapse;background:var(--bg)}
 @media (max-width:760px){.bn-adm-i{grid-template-columns:1fr}.bn-adm-a{justify-content:flex-start}}
 .cp-passo{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}.cp-passo>b{font-size:15px;color:var(--bar,#0b2a7a)}
 .cp-sug{display:flex;flex-direction:column;gap:4px}.cp-sug button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit}.cp-sug button:hover{background:#eef4ff}
+.pf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pf-slot{position:relative;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;min-height:150px;background:#fff}.pf-slot img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:8px}.pf-vazio{border-style:dashed;background:var(--page)}.pf-tag{position:absolute;top:12px;left:12px}.pf-act{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}.pf-act .btn{height:30px;padding:0 8px;font-size:12px}@media (max-width:560px){.pf-grid{grid-template-columns:1fr 1fr}}
+.pd-th{display:flex;gap:8px;margin-top:8px}.pd-th button{width:64px;height:64px;border:2px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:#fff}.pd-th button[aria-pressed=true]{border-color:var(--blue)}.pd-th img{width:100%;height:100%;object-fit:contain}
 .so-cel{display:none}@media (pointer:coarse){.so-cel{display:inline-flex}}.up-ok{font-size:12.5px;color:#16a34a}
 .cp-ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.cp-op{border:3px solid transparent;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;background:none}.cp-op img{display:block;width:100%}.cp-op[aria-pressed=true]{border-color:#16a34a}
 .cp-env{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}.cp-msg-prev{white-space:pre-wrap;background:#e7ffdb;border-radius:10px;padding:10px 12px;font-size:13.5px;max-height:220px;overflow:auto;border:1px solid #cdeec0}
@@ -646,7 +648,7 @@ function addCarrinho(p,q){
 }
 function verProduto(p){
   const m=modal(`<header><h3>${esc(p.nome)}</h3><button data-fechar aria-label="Fechar">×</button></header><div class="body"><div class="pd">
-   <div class="img">${p.imagem?`<img src="${esc(p.imagem)}" alt="">`:`<span class="ico">${iconeProduto(p)}</span>`}</div>
+   <div><div class="img">${p.imagem?`<img src="${esc(p.imagem)}" alt="" id="pdimg">`:`<span class="ico">${iconeProduto(p)}</span>`}</div>${(p.fotos||[]).length>1?`<div class="pd-th">${p.fotos.map((u,i)=>`<button type="button" data-th="${esc(u)}" aria-label="Foto ${i+1}" aria-pressed="${i===0}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>`:''}</div>
    <div style="display:flex;flex-direction:column;gap:10px"><div class="cd" style="color:var(--muted)">Código ${esc(p.codigo)}${p.marca?' · '+esc(p.marca):''}${p.categoria?' · '+esc(p.categoria):''}</div>
     <div style="font-family:var(--fd);font-weight:700;font-size:28px;color:var(--bar)">${p.preco==null?'<span style="font-size:15px;color:var(--muted)">Entre para ver o preço</span>':R$(p.preco)}</div>
     ${p.descricao?`<p style="margin:0;line-height:1.55">${esc(p.descricao)}</p>`:''}
@@ -654,6 +656,7 @@ function verProduto(p){
     ${LOJA.lojaWhatsapp?`<a class="btn o" target="_blank" rel="noopener" href="https://wa.me/55${String(LOJA.lojaWhatsapp).replace(/\D/g,'')}?text=${encodeURIComponent('Olá! Tenho interesse no produto '+p.nome+' (cód. '+p.codigo+').')}">Falar no WhatsApp</a>`:''}
    </div></div>${ME?blocoUpsell(upsellPara('produto',[p.id])):''}</div>`,{wide:true});
   const q=m.querySelector('#pdq');
+  m.querySelector('.pd-th')?.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;m.querySelector('#pdimg').src=b.dataset.th;m.querySelectorAll('[data-th]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   m.querySelector('[data-m]')?.addEventListener('click',()=>q.value=Math.max(1,+q.value-1));
   m.querySelector('[data-p]')?.addEventListener('click',()=>q.value=+q.value+1);
   m.querySelector('[data-a]')?.addEventListener('click',()=>{addCarrinho(p,+q.value||1);m.fechar()});
@@ -2930,16 +2933,24 @@ async function vProdutos(){
      <div class="field"><label for="q3">Ordem na loja</label><input id="q3" inputmode="numeric" value="${p.ordem===999?'':p.ordem}"></div>
      </div><label style="display:flex;gap:10px;align-items:center;font-weight:600;margin:4px 0 12px"><input type="checkbox" id="q4" ${p.destaque?'checked':''}> ★ Destaque na loja</label>
      <div class="field"><label for="q6">Descrição na loja</label><textarea id="q6">${esc(p.descricao)}</textarea></div></section>
-     <section><h4>Imagem do produto</h4>${p.imagem?`<img src="${esc(p.imagem)}" alt="Imagem de ${esc(p.nome)}" style="width:96px;height:96px;object-fit:contain">`:'<p>Sem imagem cadastrada.</p>'}</section>
+     <section><h4>Fotos do produto (até 3)</h4><p style="color:var(--muted);font-size:13px;margin:0 0 10px">A 1ª foto é a principal: aparece na loja, no catálogo e nas artes. Use imagens salvas no computador ou no celular. ${!(p.fotos||[]).length&&p.imagem?'Hoje o produto usa a foto que veio do Bling/site; ao adicionar fotos aqui, elas passam a valer.':''}</p><div class="pf-grid" id="qfotos"></div></section>
      </div><footer><button class="btn" id="qsv">Salvar produto</button></footer>`,{wide:true});
     const q=s=>m.querySelector(s);
+    let fotos=(p.fotos||[]).map((u,i)=>({url:u,id:(p.fotosId||[])[i]||''})),fotosMud=false;
+    const desF=()=>{q('#qfotos').innerHTML=[0,1,2].map(i=>{const f=fotos[i];return f?`<div class="pf-slot"><img src="${esc(f.dados||f.url)}" alt="Foto ${i+1} de ${esc(p.nome)}">${i===0?'<span class="pill p-info pf-tag">Principal</span>':''}<div class="pf-act">${i>0?`<button class="btn o sm" type="button" data-fp="${i}" title="Tornar principal">Principal</button>`:''}<label class="btn o sm" style="cursor:pointer">Trocar<input type="file" accept="image/*" data-ft="${i}" hidden></label><button class="btn o sm" type="button" data-fr="${i}" style="color:var(--red)">Remover</button></div></div>`
+      :i===fotos.length?`<div class="pf-slot pf-vazio"><label class="btn o sm" style="cursor:pointer">+ Adicionar foto<input type="file" accept="image/*" data-ft="${i}" hidden></label><label class="btn o sm so-cel" style="cursor:pointer">Tirar foto<input type="file" accept="image/*" capture="environment" data-ft="${i}" hidden></label></div>`:`<div class="pf-slot pf-vazio" aria-hidden="true"></div>`}).join('')};
+    desF();
+    q('#qfotos').onchange=async e=>{const i=e.target.dataset.ft,f=e.target.files&&e.target.files[0];if(i==null||!f)return;try{const d=await bnAjustar(f,1000,1000,'caber','#ffffff');fotos[+i]={url:'',id:'',dados:d};fotosMud=true;desF()}catch(x){falha(x)}};
+    q('#qfotos').onclick=e=>{const r=e.target.closest('[data-fr]'),pp=e.target.closest('[data-fp]');if(r){fotos.splice(+r.dataset.fr,1);fotosMud=true;desF()}if(pp){const i=+pp.dataset.fp;fotos.unshift(fotos.splice(i,1)[0]);fotosMud=true;desF()}};
     q('#qsv').onclick=async()=>{const b=q('#qsv');b.disabled=true;try{
+      if(fotosMud){for(let i=0;i<fotos.length;i++)if(fotos[i].dados){b.textContent=`Enviando foto ${i+1}…`;const r=await api('bannerImagem',{dados:fotos[i].dados});fotos[i]={url:r.url,id:r.id}}
+        b.textContent='Salvando…';await api('produtoFotos',{produtoId:p.id,fotos:fotos.map(f=>({url:f.url,id:f.id}))});fotosMud=false}
       if(mst){const mud={},nome=q('#qnome').value.trim(),codigo=q('#qcodigo').value.trim(),un=q('#qun').value.trim().toUpperCase(),gtin=q('#qgtin').value.replace(/\D/g,''),preco=Number(q('#qpreco').value.replace(/\./g,'').replace(',','.'));
         if(!isFinite(preco)||preco<0)throw Error('Preço inválido.');
         if(nome!==(p.nomeBling||p.nome))mud.nome=nome;if(codigo!==(p.codigo||''))mud.codigo=codigo;if(un!==(p.unidade||'UN'))mud.unidade=un;if(gtin!==(p.gtin||''))mud.gtin=gtin;if(Math.round(preco*100)!==Math.round((+p.precoBase||0)*100))mud.preco=Math.round(preco*100)/100;
         if(Object.keys(mud).length)await api('salvarProdutoBling',{produtoId:p.id,...mud});}
       await api('salvarProdutoLoja',{produtoId:p.id,categoria:q('#q1').value.trim(),marca:q('#q2').value.trim(),ordem:q('#q3').value,destaque:q('#q4').checked?'sim':'',oculto:q('#q5').checked?'':'sim',descricao:q('#q6').value});
-      toast('Produto atualizado');m.fechar();vProdutos()}catch(x){b.disabled=false;falha(x)}};
+      toast('Produto atualizado');m.fechar();vProdutos()}catch(x){b.disabled=false;b.textContent='Salvar produto';falha(x)}};
   };
 }
 
