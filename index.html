@@ -1299,7 +1299,7 @@ async function anSalvarPDF(ult,progresso){
   const novaPag=()=>{doc.addPage();y=22;cabPag()};
   const cabPag=()=>{setF(7.5,0,[120,120,120]);doc.text(P('Damião Pães · Mapa e Planejador da Empresa · '+br(d.periodo.de)+' a '+br(d.periodo.ate)),MG,10);doc.setDrawColor(225);doc.line(MG,12.5,W-MG,12.5)};
   const espaco=h=>{if(y+h>BASE)novaPag()};
-  const titulo=(t,sub)=>{novaPag();secoes.push({t,pag:doc.getNumberOfPages()});doc.setFillColor(...AZ);doc.rect(MG,y-6,3,12,'F');setF(17,1,AZ);doc.text(P(t),MG+6,y+2);y+=8;if(sub){setF(9.5,0,[90,90,90]);const l=doc.splitTextToSize(P(sub),LW-6);doc.text(l,MG+6,y);y+=l.length*4.6}y+=4};
+  const titulo=(t,sub,nova)=>{if(nova||y<=22||BASE-y<110)novaPag();else{y+=8;doc.setDrawColor(225);doc.line(MG,y-6,W-MG,y-6);y+=4}secoes.push({t,pag:doc.getNumberOfPages()});doc.setFillColor(...AZ);doc.rect(MG,y-6,3,12,'F');setF(17,1,AZ);doc.text(P(t),MG+6,y+2);y+=8;if(sub){setF(9.5,0,[90,90,90]);const l=doc.splitTextToSize(P(sub),LW-6);doc.text(l,MG+6,y);y+=l.length*4.6}y+=4};
   const sub=(t,junto)=>{espaco(32+(junto||0));setF(12,1,AZ2);doc.text(P(t),MG,y);y+=6.5};
   const par=(t,o={})=>{setF(o.sz||10,o.b,o.cor);const l=doc.splitTextToSize(P(t),o.w||LW);for(const ln of l){espaco(5.2);doc.text(ln,o.x||MG,y);y+=o.lh||4.9}y+=o.after??2.5};
   const bullets=(arr,o={})=>{arr.forEach(t=>{setF(10,0);const l=doc.splitTextToSize(P(t),LW-7);espaco(l.length*4.9+1.5);doc.setFillColor(...(o.cor||AZ2));doc.circle(MG+1.6,y-1.3,0.9,'F');doc.text(l,MG+5,y);y+=l.length*4.9+1.6});y+=1.5};
@@ -1349,7 +1349,7 @@ async function anSalvarPDF(ult,progresso){
 
   /* ---------- GUIA ---------- */
   prog('Montando o relatório… guia');
-  titulo('Como ler este relatório','Um guia rápido dos termos usados. Volte aqui sempre que um número parecer estranho.');
+  titulo('Como ler este relatório','Um guia rápido dos termos usados. Volte aqui sempre que um número parecer estranho.',1);
   [['Faturamento','Soma das vendas do período (pedidos do App + vendas do PDV), sem cancelados.'],
    ['Ticket médio','Faturamento ÷ número de pedidos. Mostra quanto cada cliente compra por vez.'],
    ['CMV / Custo das mercadorias vendidas','Quanto custaram os produtos que foram vendidos (custo cadastrado no Bling ou última compra lançada no App).'],
@@ -1366,7 +1366,7 @@ async function anSalvarPDF(ult,progresso){
 
   /* ---------- RESUMO EXECUTIVO ---------- */
   prog('Montando o relatório… resumo');
-  titulo('Resumo executivo','A empresa em uma página: o que aconteceu no período e o que pede atenção.');
+  titulo('Resumo executivo','A empresa em uma página: o que aconteceu no período e o que pede atenção.',1);
   kpis([{l:'Faturamento',v:Rk(fat),s:vtx(fat,B.faturamento),fundo:[224,234,255]},{l:'Pedidos',v:String(A.pedidos),s:vtx(A.pedidos,B.pedidos)},{l:'Ticket médio',v:R(A.ticket),s:vtx(A.ticket,B.ticket)},{l:'Clientes comprando',v:String(A.clientes),s:vtx(A.clientes,B.clientes)}]);
   kpis([{l:'Resultado (DRE)',v:Rk(D.resultado),s:pc(D.resultadoPct)+' do faturamento',fundo:status==='negativo'?[254,226,226]:[220,252,231],cv:status==='negativo'?VM:VD},{l:'Margem de contribuição',v:pc(D.margemContribuicaoPct),s:Rk(D.margemContribuicao)},{l:'Despesas fixas/mês',v:Rk(D.fixasMes),s:pc(est('Fixas').pctFat)+' do faturamento'},{l:'A receber vencido',v:Rk(f.totalAtrasado),s:f.atrasados.length+' título(s)'}]);
   sub('Em poucas palavras');
@@ -1377,7 +1377,7 @@ async function anSalvarPDF(ult,progresso){
   if(A.margemPct!=null)frases.push(`Nos produtos com custo cadastrado (${pc(A.cobertura)} das vendas), a margem bruta média foi de ${pc(A.margemPct)}.`);
   if(totFin)frases.push(`Financiamentos e empréstimos comprometem ${R(totFin)} por mês (${pc(d.fatMensal?totFin/d.fatMensal*100:0)} do faturamento médio). Quando terminarem, esse valor volta para o caixa.`);
   frases.forEach(t=>par(t));
-  if(d.alertas.length){sub('Pontos de atenção');d.alertas.slice(0,6).forEach(t=>alerta(t))}
+  if(d.alertas.length){sub('Pontos de atenção');d.alertas.slice(0,5).forEach(t=>alerta(t));if(d.alertas.length>5)par('Os demais pontos estão no Diagnóstico, no fim do relatório.',{sz:9,cor:[90,90,90]})}
   const fortes=[];if(B.faturamento&&fat>B.faturamento)fortes.push('Vendas em crescimento em relação ao período anterior.');if(cl.novos.length)fortes.push(cl.novos.length+' cliente(s) novos fizeram a primeira compra no período.');if(D.resultado>0)fortes.push('Resultado positivo no período.');if(!f.atrasados.length)fortes.push('Nenhum título a receber vencido.');
   if(fortes.length){sub('Pontos fortes');fortes.forEach(t=>ok(t))}
 
@@ -1505,7 +1505,7 @@ async function anSalvarPDF(ult,progresso){
 
   /* ---------- DIAGNÓSTICO + MAPA DE PRIORIDADES ---------- */
   prog('Montando o relatório… plano');
-  titulo('Diagnóstico e mapa de prioridades','Por onde seguir: o que resolver primeiro, ordenado pelo impacto no caixa e no resultado.');
+  titulo('Diagnóstico e mapa de prioridades','Por onde seguir: o que resolver primeiro, ordenado pelo impacto no caixa e no resultado.',1);
   const pri=[];
   if(D.margemContribuicaoPct!=null&&D.margemContribuicaoPct<20&&d.despesas.total>0)pri.push({t:'Recuperar a margem de contribuição',p:'Alta',por:`Margem de ${pc(D.margemContribuicaoPct)}: sobra pouco de cada venda para pagar as fixas.`,ac:['Conferir no Bling se as compras do período foram para estoque ou de outras unidades (Jundiaí/Piracicaba) e separar.','Rever preço de venda dos produtos com margem abaixo de 15% (lista na seção Produtos).','Negociar preço/prazo com os fornecedores da curva A.'],meta:'Margem de contribuição acima de 25%',ind:'DRE → margem de contribuição'});
   if(D.resultado<0)pri.push({t:'Voltar ao resultado positivo',p:'Alta',por:`O período fechou em ${R(D.resultado)}.`,ac:['Atacar primeiro margem e compras (item acima).','Congelar despesas fixas novas até o resultado virar.','Acompanhar o DRE semanalmente pelo App.'],meta:'Resultado mensal positivo',ind:'DRE → resultado'});
