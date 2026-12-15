@@ -1793,7 +1793,7 @@ async function vBanners(alvo){
   alvo.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 12px"><p style="margin:0;font-size:13.5px;color:var(--muted)">Carrossel da página inicial (até 5), faixa, topo das categorias, carrinho e aviso ao abrir o App. Cada banner pode levar a um produto, a uma categoria ou a um link.</p>
     <div class="toolbar"><button class="btn" id="bnnovo">Novo banner</button><a class="btn o" href="./" target="_blank" rel="noopener">Ver a loja</a></div></div><div id="bncorpo"><div class="empty"><b>Carregando…</b></div></div>`;
   let L=[],cat={produtos:[],categorias:[]};carregarFotos();
-  const carregar=async()=>{try{[L,cat]=await Promise.all([apiRede('bannersListar',{},true),api('catalogoLoja',{},true).catch(()=>cat)])}catch(e){$('#bncorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}desenhar()};
+  const carregar=async()=>{try{[L,cat]=await Promise.all([apiRede('bannersListar',{},true),api('catalogoLoja',{},true).then(c=>prepararCatalogo(JSON.parse(JSON.stringify(c)))).catch(()=>cat)])}catch(e){$('#bncorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}desenhar()};
   const hoje=new Date().toLocaleDateString('sv-SE');
   const st=b=>!b.ativo?['Desativado','p-bad']:b.fim&&b.fim<hoje?['Encerrado','p-bad']:b.inicio&&b.inicio>hoje?['Agendado','p-wait']:['No ar','p-ok'];
   const destino=b=>b.linkTipo==='produto'?'Produto: '+((cat.produtos.find(p=>String(p.id)===b.linkValor)||{}).nome||b.linkValor):b.linkTipo==='categoria'?'Categoria: '+b.linkValor:b.linkTipo==='url'?'Link: '+b.linkValor:'Sem link';
@@ -1897,7 +1897,7 @@ async function cpArte(c,fmt,i,foto){
 async function prcCampanhas(){
   const C=$('#prccorpo');C.innerHTML='<div class="empty"><b>Carregando…</b></div>';
   let L=[],cat={produtos:[],categorias:[]},cupons=[];
-  try{[L,cat,cupons]=await Promise.all([apiRede('campanhasListar',{},true),api('catalogoLoja',{},true),api('cuponsListar',{},true).catch(()=>[])]);await carregarFotos()}catch(e){C.innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+  try{[L,cat,cupons]=await Promise.all([apiRede('campanhasListar',{},true),api('catalogoLoja',{},true).then(c=>prepararCatalogo(JSON.parse(JSON.stringify(c)))),api('cuponsListar',{},true).catch(()=>[])]);await carregarFotos()}catch(e){C.innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
   const hoje=new Date().toLocaleDateString('sv-SE');
   C.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 12px"><p style="margin:0;font-size:13.5px;color:var(--muted)">Escolha os produtos da promoção, gere a arte e o texto, e envie para os clientes pelo seu WhatsApp, um a um. O App marca quem já recebeu.</p><button class="btn" id="cpnova">Nova campanha</button></div>
     ${L.length?`<div class="bn-adm">${L.map(c=>`<div class="bn-adm-i"><div class="bn-thumb" style="aspect-ratio:1/1;max-height:130px">${c.imagem?`<img src="${esc(c.imagem)}" alt="">`:'<span style="font-size:12px;color:var(--muted)">Sem arte</span>'}</div>
