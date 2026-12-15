@@ -100,6 +100,11 @@ table.t{width:100%;border-collapse:collapse;background:var(--bg)}
 .bn-adm{display:flex;flex-direction:column;gap:10px;margin-top:12px}.bn-adm-i{display:grid;grid-template-columns:220px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px}
 .bn-thumb{width:100%;border-radius:10px;overflow:hidden;background:#eef2fb;display:flex;align-items:center;justify-content:center;max-height:360px}.bn-adm-i .bn-thumb{max-height:130px}.bn-adm-i .bn-thumb img{object-fit:contain}.bn-adm-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:760px){.bn-adm-i{grid-template-columns:1fr}.bn-adm-a{justify-content:flex-start}}
+.cp-passo{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}.cp-passo>b{font-size:15px;color:var(--bar,#0b2a7a)}
+.cp-sug{display:flex;flex-direction:column;gap:4px}.cp-sug button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit}.cp-sug button:hover{background:#eef4ff}
+.cp-ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.cp-op{border:3px solid transparent;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;background:none}.cp-op img{display:block;width:100%}.cp-op[aria-pressed=true]{border-color:#16a34a}
+.cp-env{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}.cp-msg-prev{white-space:pre-wrap;background:#e7ffdb;border-radius:10px;padding:10px 12px;font-size:13.5px;max-height:220px;overflow:auto;border:1px solid #cdeec0}
+.cp-pp{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
 .hero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-block:18px}
 .hero div{background:var(--blue);color:#fff;border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:center}
 .hero b{font-family:var(--fd);display:block;font-size:14.5px}
@@ -379,7 +384,7 @@ function apiRede(acao,dados,quieto){
    Ao voltar para uma tela, mostra na hora o que já tinha e confere com o servidor em segundo plano;
    se mudou, redesenha a tela sozinho (sem atrapalhar quem está digitando ou com janela aberta).
    Qualquer gravação limpa tudo, para nunca mostrar dado velho depois de salvar. */
-const LEITURA_CACHE=/^(bannersListar|comprasListar|comprasFornecedores|estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
+const LEITURA_CACHE=/^(campanhasListar|bannersListar|comprasListar|comprasFornecedores|estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
 const CACHE_API={},PEND_API={};let NAV=0,RERENDER_T=0;
 const copia=x=>x==null?x:JSON.parse(JSON.stringify(x));
 function limparCacheApi(){for(const k in CACHE_API)delete CACHE_API[k]}
@@ -585,7 +590,7 @@ async function iniciarLoja(){
   if($('#hPed'))$('#hPed').onclick=abrirMeusPedidos;
   if($('#hConta'))$('#hConta').onclick=abrirConta;
   salvarCarrinho();
-  try{const[c]=await Promise.all([api('catalogoLoja',{},true),carregarFotos()]);CAT=prepararCatalogo(c);CAT.upsell=c.upsell||[];CAT.banners=c.banners||[];renderCats();renderGrade();renderUpHome();renderBanners();setTimeout(()=>popupPromocao(),600);
+  try{const[c]=await Promise.all([api('catalogoLoja',{},true),carregarFotos()]);CAT=prepararCatalogo(c);CAT.upsell=c.upsell||[];CAT.banners=c.banners||[];renderCats();renderGrade();renderUpHome();CAT.campanhas=c.campanhas||[];renderBanners();setTimeout(()=>{abrirPromoDaURL();popupPromocao()},600);
     // atualiza preço do carrinho conforme a tabela do cliente
     CART=CART.filter(i=>CAT.produtos.some(p=>p.id===i.produtoId));salvarCarrinho();
   }catch(e){$('#grade').innerHTML=`<div class="empty" style="grid-column:1/-1"><b>Não foi possível carregar</b>${esc(e.message)}</div>`}
@@ -1856,6 +1861,154 @@ async function vBanners(alvo){
   carregar();
 }
 
+/* ===================== CAMPANHAS — marketing direto pelo WhatsApp (15/12/2026) ===================== */
+const CP_LINK=id=>'https://paesdamiao.com.br/?promo='+encodeURIComponent(id);
+const CP_PALETAS=[['#0b2a7a','#2563eb','#f5d23e'],['#7f1d1d','#dc2626','#fde047'],['#14532d','#16a34a','#fde047'],['#7c2d12','#ea580c','#fde047'],['#111827','#374151','#f5d23e']];
+const cpBRL=v=>'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cpDestaqueProd=p=>p.promo>0&&p.preco>p.promo?`De ${cpBRL(p.preco)} por ${cpBRL(p.promo)}`:p.promo>0?`Só ${cpBRL(p.promo)}`:'';
+function cpTextos(c){
+  const val=c.validade?` até ${brData(c.validade)}`:'',cup=c.cupom?`\n🎟️ Use o cupom *${c.cupom}* no App.`:'';
+  const lista=c.produtos.map(p=>`• ${p.nome}${p.promo>0?` — ${p.preco>p.promo?`~${cpBRL(p.preco)}~ `:''}*${cpBRL(p.promo)}*`:''}`).join('\n');
+  return {
+    direto:`Olá, {nome}! 👋\n\n*${c.nome}* na Damião Pães${val}:\n\n${lista}${cup}\n\nFaça seu pedido pelo App: {link}\n\n_Se não quiser receber promoções, responda SAIR._`,
+    urgencia:`{nome}, é por tempo limitado! ⏰\n\n🔥 *${c.nome}*${val}\n\n${lista}${cup}\n\nGaranta já o seu antes de acabar: {link}\nOu responda esta mensagem que a gente anota seu pedido. 🚚\n\n_Para não receber promoções, responda SAIR._`,
+    amigavel:`Oi, {nome}! Tudo bem? 😊\n\nSeparamos uma condição especial para você${val}:\n\n${lista}${cup}\n\nPão fresquinho, cortado e embalado, entregue na sua rota. Quer que eu já reserve? É só responder aqui ou pedir no App: {link}\n\n_Não quer receber promoções? Responda SAIR._`};
+}
+function cpPromptChatGPT(c,fmt){
+  const lista=c.produtos.map(p=>`- ${p.nome}${p.promo>0?`: ${p.preco>p.promo?`de ${cpBRL(p.preco)} por `:''}${cpBRL(p.promo)}`:''}`).join('\n');
+  return `Crie uma arte publicitária ${fmt==='story'?'vertical 1080x1920 (story)':fmt==='banner'?'horizontal 1600x600 (banner de site)':'quadrada 1080x1080 (post de WhatsApp e Instagram)'} para a promoção "${c.nome}" da Damião Pães, distribuidora de pães para hamburguerias e lanchonetes (marca Damião Burguer Shop, cores azul royal e amarelo).
+
+Produtos em destaque:
+${lista}
+${c.validade?`Válido até ${brData(c.validade)}.`:''}${c.cupom?` Cupom: ${c.cupom}.`:''}
+
+Estilo: fotografia apetitosa de pães de hambúrguer/hot dog frescos, fundo limpo, iluminação de estúdio, aparência profissional de food service. Coloque o título "${c.nome}" grande e legível, os preços em destaque num selo amarelo e um espaço limpo no canto inferior para o logo. Textos em português do Brasil, sem erros de ortografia. Não invente outros preços.`;
+}
+async function cpArte(c,fmt,i,foto){
+  const [c1,c2,c3]=CP_PALETAS[i%CP_PALETAS.length],p=c.produtos[i%c.produtos.length]||c.produtos[0],dims=fmt==='story'?[1080,1920]:fmt==='banner'?[1600,600]:[1080,1080];
+  const dest=c.produtos.length===1?cpDestaqueProd(p):(c.produtos.filter(x=>x.promo>0).length?`A partir de ${cpBRL(Math.min(...c.produtos.filter(x=>x.promo>0).map(x=>x.promo)))}`:(c.cupom?'Cupom '+c.cupom:''));
+  const sub=(c.produtos.length===1?p.nome:c.produtos.slice(0,3).map(x=>x.nome.split(',')[0]).join(' · '))+(c.validade?` — até ${brData(c.validade)}`:'');
+  return bnArte({titulo:c.nome,sub,destaque:dest,foto,cor1:c1,cor2:c2,corDestaque:c3},dims[0],dims[1]);
+}
+async function prcCampanhas(){
+  const C=$('#prccorpo');C.innerHTML='<div class="empty"><b>Carregando…</b></div>';
+  let L=[],cat={produtos:[],categorias:[]},cupons=[];
+  try{[L,cat,cupons]=await Promise.all([apiRede('campanhasListar',{},true),api('catalogoLoja',{},true),api('cuponsListar',{},true).catch(()=>[])]);await carregarFotos()}catch(e){C.innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+  const hoje=new Date().toLocaleDateString('sv-SE');
+  C.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 12px"><p style="margin:0;font-size:13.5px;color:var(--muted)">Escolha os produtos da promoção, gere a arte e o texto, e envie para os clientes pelo seu WhatsApp, um a um. O App marca quem já recebeu.</p><button class="btn" id="cpnova">Nova campanha</button></div>
+    ${L.length?`<div class="bn-adm">${L.map(c=>`<div class="bn-adm-i"><div class="bn-thumb" style="aspect-ratio:1/1;max-height:130px">${c.imagem?`<img src="${esc(c.imagem)}" alt="">`:'<span style="font-size:12px;color:var(--muted)">Sem arte</span>'}</div>
+      <div class="bn-adm-t"><b>${esc(c.nome)}</b> ${c.validade&&c.validade<hoje?'<span class="pill p-bad">Encerrada</span>':c.status==='ativa'?'<span class="pill p-ok">Em envio</span>':'<span class="pill p-wait">Rascunho</span>'}
+        <div style="font-size:12.5px;color:var(--muted)">${c.produtos.length} produto(s)${c.validade?' · até '+brData(c.validade):''}${c.cupom?' · cupom '+esc(c.cupom):''} · <b>${c.totalEnviados}</b> cliente(s) já receberam · criada por ${esc(c.criadoPor)}</div></div>
+      <div class="bn-adm-a"><button class="btn sm" data-cenv="${esc(c.id)}">Enviar aos clientes</button><button class="btn o sm" data-ced="${esc(c.id)}">Editar</button><button class="btn o sm" data-cdel="${esc(c.id)}" style="color:var(--red)">Excluir</button></div></div>`).join('')}</div>`:'<div class="empty"><b>Nenhuma campanha ainda</b>Clique em Nova campanha para começar.</div>'}`;
+  $('#cpnova').onclick=()=>cpEditar({},cat,cupons);
+  C.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const c=L.find(x=>x.id===(b.dataset.cenv||b.dataset.ced||b.dataset.cdel));if(!c)return;
+    if(b.dataset.cenv)return cpEnviar(c);if(b.dataset.ced)return cpEditar(c,cat,cupons);
+    if(b.dataset.cdel){if(!confirm('Excluir a campanha "'+c.nome+'"?'))return;b.disabled=true;try{await api('campanhaSalvar',{id:c.id,excluir:true});toast('Campanha excluída');prcCampanhas()}catch(x){falha(x);b.disabled=false}}};
+}
+function cpEditar(c0,cat,cupons){
+  const c={nome:'',validade:'',cupom:'',produtos:[],texto:'',...JSON.parse(JSON.stringify(c0))};let img={url:c.imagem||'',id:c.imagemId||'',dados:''},opcoes=[],fmt='quadrado';
+  const m=modal(`<header><h3>${c.id?'Editar campanha':'Nova campanha'}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:14px">
+    <div class="cp-passo"><b>1. Promoção</b><div class="grid2"><div class="field"><label for="cp_n">Nome da campanha (vira o título da arte)</label><input class="inp" id="cp_n" value="${esc(c.nome)}" placeholder="Ex.: Semana do Brioche" maxlength="60"></div>
+      <div class="field"><label for="cp_v">Válida até</label><input class="inp" type="date" id="cp_v" value="${esc(c.validade)}"></div></div>
+      <div class="field"><label for="cp_c">Cupom de desconto (opcional)</label><select class="inp" id="cp_c"><option value="">Sem cupom</option>${cupons.filter(x=>x.ativo!=='nao').map(x=>`<option${x.codigo===c.cupom?' selected':''}>${esc(x.codigo)}</option>`).join('')}</select></div></div>
+    <div class="cp-passo"><b>2. Produtos em promoção</b><input class="inp" id="cp_b" placeholder="Buscar produto para adicionar…" autocomplete="off"><div id="cp_sug" class="cp-sug"></div><div id="cp_sel"></div></div>
+    <div class="cp-passo"><b>3. Arte</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="inp" id="cp_f" style="max-width:260px"><option value="quadrado">Quadrada 1080×1080 (WhatsApp/Instagram)</option><option value="story">Story 1080×1920</option></select>
+      <button class="btn sm" id="cp_ger" type="button">Gerar opções</button><button class="btn o sm" id="cp_gpt" type="button">Copiar pedido para o ChatGPT</button><a class="btn o sm" href="https://chatgpt.com/" target="_blank" rel="noopener">Abrir ChatGPT</a>
+      <label class="btn o sm" style="cursor:pointer">Enviar imagem do ChatGPT<input type="file" id="cp_up" accept="image/*" hidden></label></div>
+      <div id="cp_ops" class="cp-ops"></div><div style="font-size:12.5px;color:var(--muted)">Arte escolhida:</div><div class="bn-thumb" id="cp_prev" style="max-width:260px;aspect-ratio:1/1"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="cp_car"> Publicar também no carrossel da loja (gera a versão 1600×600)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="cp_pop"> Mostrar também como aviso ao abrir o App (enquanto a campanha valer)</label></div>
+    <div class="cp-passo"><b>4. Texto do WhatsApp</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn o sm" data-tx="direto" type="button">Direto</button><button class="btn o sm" data-tx="urgencia" type="button">Urgência</button><button class="btn o sm" data-tx="amigavel" type="button">Amigável</button><button class="btn o sm" id="cp_gptt" type="button">Copiar pedido de texto para o ChatGPT</button></div>
+      <textarea class="inp" id="cp_t" rows="10" style="font-family:inherit;height:230px;min-height:230px;resize:vertical">${esc(c.texto)}</textarea><div style="font-size:12.5px;color:var(--muted)"><b>{nome}</b> vira o nome do cliente e <b>{link}</b> vira o link da promoção no App. *negrito* e _itálico_ funcionam no WhatsApp.</div></div>
+    <div id="cp_msg"></div></div>
+    <footer><button class="btn o" data-fechar>Cancelar</button><button class="btn g" id="cp_ok">Salvar campanha</button></footer>`,{wide:true});
+  const q=s=>m.querySelector(s);
+  const dados=()=>({...c,nome:q('#cp_n').value.trim(),validade:q('#cp_v').value,cupom:q('#cp_c').value});
+  const desSel=()=>{q('#cp_sel').innerHTML=c.produtos.length?`<table class="t"><thead><tr><th>Produto</th><th class="r">Preço atual</th><th class="r">Preço na promoção</th><th></th></tr></thead><tbody>${c.produtos.map((p,i)=>`<tr><td>${esc(p.nome)}</td><td class="r num">${cpBRL(p.preco)}</td><td class="r"><input class="inp num" data-pp="${i}" value="${p.promo?String(p.promo).replace('.',','):''}" placeholder="opcional" style="width:110px;text-align:right;display:inline-block"></td><td><button class="btn o sm" data-pr="${i}" type="button">Tirar</button></td></tr>`).join('')}</tbody></table>`:'<div style="font-size:13px;color:var(--muted)">Nenhum produto escolhido.</div>'};
+  desSel();
+  q('#cp_b').oninput=()=>{const t=norm(q('#cp_b').value);q('#cp_sug').innerHTML=t.length<2?'':cat.produtos.filter(p=>norm(p.nome+' '+p.codigo).includes(t)&&!c.produtos.some(x=>x.id===String(p.id))).slice(0,8).map(p=>`<button type="button" data-padd="${esc(p.id)}">${esc(p.nome)} <span class="num">${p.preco!=null?cpBRL(p.preco):''}</span></button>`).join('')};
+  q('#cp_sug').onclick=e=>{const b=e.target.closest('[data-padd]');if(!b)return;const p=cat.produtos.find(x=>String(x.id)===b.dataset.padd);if(c.produtos.length>=12)return toast('No máximo 12 produtos por campanha.');c.produtos.push({id:String(p.id),nome:p.nome,preco:+p.preco||0,promo:0});q('#cp_b').value='';q('#cp_sug').innerHTML='';desSel()};
+  q('#cp_sel').oninput=e=>{const i=e.target.dataset.pp;if(i!=null)c.produtos[+i].promo=parseFloat(String(e.target.value).replace(/\./g,'').replace(',','.'))||0};
+  q('#cp_sel').onclick=e=>{const b=e.target.closest('[data-pr]');if(b){c.produtos.splice(+b.dataset.pr,1);desSel()}};
+  const prev=()=>{const sq=fmt!=='story';q('#cp_prev').style.aspectRatio=sq?'1/1':'9/16';q('#cp_prev').innerHTML=img.dados||img.url?`<img src="${esc(img.dados||img.url)}" alt="">`:'<span style="font-size:12px;color:var(--muted)">Gere as opções ou envie uma imagem</span>'};prev();
+  const precisa=()=>{const d=dados();if(!d.nome){toast('Escreva o nome da campanha.');return null}if(!c.produtos.length){toast('Escolha pelo menos um produto.');return null}return d};
+  q('#cp_f').onchange=e=>{fmt=e.target.value;prev()};
+  q('#cp_ger').onclick=async()=>{const d=precisa();if(!d)return;const b=q('#cp_ger');b.disabled=true;b.textContent='Gerando…';
+    try{opcoes=[];for(let i=0;i<4;i++){const p=d.produtos[i%d.produtos.length],pp=cat.produtos.find(x=>String(x.id)===p.id);opcoes.push(await cpArte(d,fmt,i,pp?fotoProduto(pp):''))}
+      q('#cp_ops').innerHTML=opcoes.map((o,i)=>`<button type="button" data-op="${i}" class="cp-op" aria-label="Opção ${i+1}"><img src="${o}" alt=""></button>`).join('');img={url:'',id:'',dados:opcoes[0]};prev()}catch(x){falha(x)}finally{b.disabled=false;b.textContent='Gerar de novo'}};
+  q('#cp_ops').onclick=e=>{const b=e.target.closest('[data-op]');if(!b)return;img={url:'',id:'',dados:opcoes[+b.dataset.op]};m.querySelectorAll('.cp-op').forEach(x=>x.setAttribute('aria-pressed',x===b));prev()};
+  const copiar=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){const w=modal(`<header><h3>Copie o texto</h3><button data-fechar>×</button></header><div class="body"><textarea class="inp" rows="12" style="width:100%">${esc(t)}</textarea></div>`);w.querySelector('textarea').select()}};
+  q('#cp_gpt').onclick=()=>{const d=precisa();if(d)copiar(cpPromptChatGPT(d,fmt),'Pedido copiado. Cole no ChatGPT, gere a imagem e depois use "Enviar imagem do ChatGPT".')};
+  q('#cp_gptt').onclick=()=>{const d=precisa();if(d)copiar(`Escreva 3 opções curtas de mensagem de WhatsApp para clientes (hamburguerias e lanchonetes) da Damião Pães, distribuidora de pães, divulgando a promoção "${d.nome}"${d.validade?' válida até '+brData(d.validade):''}${d.cupom?' com o cupom '+d.cupom:''}. Produtos: ${d.produtos.map(p=>p.nome+(p.promo?` por ${cpBRL(p.promo)}${p.preco>p.promo?` (antes ${cpBRL(p.preco)})`:''}`:'')).join('; ')}. Use {nome} para o nome do cliente e {link} para o link do pedido. Tom próximo e profissional, poucos emojis, formatação do WhatsApp (*negrito*), e termine com "Se não quiser receber promoções, responda SAIR".`,'Pedido de texto copiado. Cole no ChatGPT e traga a melhor versão para a caixa de texto.')};
+  q('#cp_up').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{img={url:'',id:'',dados:await bnAjustar(f,fmt==='story'?1080:1080,fmt==='story'?1920:1080,'caber','#ffffff')};prev()}catch(x){falha(x)}};
+  m.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>{const d=precisa();if(!d)return;if(q('#cp_t').value.trim()&&!confirm('Trocar o texto atual pelo modelo?'))return;q('#cp_t').value=cpTextos(d)[b.dataset.tx]});
+  q('#cp_ok').onclick=async()=>{const d=precisa();if(!d)return;if(!(img.dados||img.url))return toast('Gere ou envie a arte da campanha.');if(!q('#cp_t').value.trim())q('#cp_t').value=cpTextos(d).direto;
+    const bt=q('#cp_ok');bt.disabled=true;
+    try{bt.textContent='Enviando arte…';if(img.dados){const r=await api('bannerImagem',{dados:img.dados});img={url:r.url,id:r.id,dados:''}}
+      bt.textContent='Salvando…';const s=await api('campanhaSalvar',{...d,id:c.id,imagem:img.url,imagemId:img.id,texto:q('#cp_t').value.trim()});
+      const pp=cat.produtos.find(x=>String(x.id)===d.produtos[0].id),destino=d.produtos.length===1?{linkTipo:'produto',linkValor:d.produtos[0].id}:{linkTipo:'url',linkValor:CP_LINK(s.id)};
+      if(q('#cp_car').checked){bt.textContent='Criando banner…';const a=await cpArte(d,'banner',0,pp?fotoProduto(pp):''),r=await api('bannerImagem',{dados:a});
+        await api('bannerSalvar',{local:'carrossel',titulo:d.nome,imagem:r.url,imagemId:r.id,...destino,fim:d.validade,ativo:true,ordem:0}).catch(x=>toast('Carrossel: '+x.message))}
+      if(q('#cp_pop').checked){bt.textContent='Criando aviso…';await api('bannerSalvar',{local:'popup',titulo:d.nome,imagem:img.url,imagemId:'',...destino,botao:'Quero aproveitar',frequencia:'dia',fim:d.validade,ativo:true}).catch(x=>toast('Aviso: '+x.message))}
+      toast('Campanha salva');m.fechar();await prcCampanhas();if(!c.id)cpEnviar(s)}catch(x){q('#cp_msg').innerHTML=`<div class="msg bad">${esc(x.message)}</div>`}finally{bt.disabled=false;bt.textContent='Salvar campanha'}};
+}
+async function cpEnviar(c){
+  const C=$('#prccorpo');C.innerHTML='<div class="empty"><b>Carregando clientes…</b></div>';
+  let clis=[],peds=[];try{[clis,peds]=await Promise.all([api('listarClientes',{},true),api('listarPedidos',{},true).catch(()=>[])])}catch(e){C.innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+  const ult={};peds.forEach(p=>{if(/cancel/i.test(p.status||''))return;const d=String(p.data||'').slice(0,10);if(!ult[p.clienteId]||d>ult[p.clienteId])ult[p.clienteId]=d});
+  const tel=t=>{let x=String(t||'').replace(/\D/g,'');if(x.length===10||x.length===11)x='55'+x;return x.length>=12?x:''};
+  const nomeC=c2=>c2.fantasia||c2.nome||'cliente';
+  const env={...(c.enviados||{})},hojeD=new Date(),dias=d=>d?Math.floor((hojeD-new Date(d+'T12:00'))/864e5):null;
+  const cidades=[...new Set(clis.map(x=>x.cidade).filter(Boolean))].sort(),vends=[...new Set(clis.map(x=>x.vendedorNome).filter(Boolean))].sort();
+  C.innerHTML=`<button class="btn o sm" id="cpv">← Campanhas</button>
+    <div class="cp-env"><div class="bn-thumb" style="aspect-ratio:1/1;max-width:220px">${c.imagem?`<img src="${esc(c.imagem)}" alt="">`:''}</div>
+      <div style="flex:1;min-width:240px"><h3 style="margin:0 0 6px;font-size:17px">${esc(c.nome)}</h3><div class="cp-msg-prev" id="cpprev"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn o sm" id="cpcopimg">Copiar imagem</button><a class="btn o sm" href="${esc(c.imagem)}" target="_blank" rel="noopener" download>Abrir/baixar imagem</a><button class="btn o sm" id="cpcopt">Copiar texto</button></div>
+        <p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Para mandar a imagem junto: clique em <b>Copiar imagem</b>, depois em <b>Enviar</b> no cliente e cole (Ctrl+V) na conversa do WhatsApp Web, ou anexe a imagem baixada no celular. O texto já vai preenchido.</p></div></div>
+    <div class="card" style="padding:12px;margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field" style="flex:1;min-width:180px"><label for="cpq">Buscar cliente</label><input class="inp" id="cpq" placeholder="Nome ou cidade"></div>
+      <div class="field"><label for="cpcid">Cidade</label><select class="inp" id="cpcid"><option value="">Todas</option>${cidades.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label for="cpvd">Vendedor</label><select class="inp" id="cpvd"><option value="">Todos</option>${vends.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label for="cpcomp">Compras</label><select class="inp" id="cpcomp"><option value="">Todos</option><option value="30">Compraram nos últimos 30 dias</option><option value="parou">Não compram há mais de 30 dias</option><option value="nunca">Nunca compraram</option></select></div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cpesc" checked> Esconder quem já recebeu</label></div>
+    <div class="card" style="padding:0;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px;flex-wrap:wrap"><b id="cpcont"></b><button class="btn g" id="cpprox">Enviar para o próximo</button></div><div class="scroll" id="cplst"></div></div>`;
+  const texto=c2=>String(c.texto||'').replace(/\{nome\}/g,nomeC(c2)).replace(/\{link\}/g,CP_LINK(c.id));
+  $('#cpprev').textContent=texto({fantasia:'Hamburgueria Exemplo'});
+  const lista=()=>{const q=norm($('#cpq').value),cid=$('#cpcid').value,vd=$('#cpvd').value,cp=$('#cpcomp').value,esc_=$('#cpesc').checked;
+    return clis.filter(x=>x.status!=='bloqueado'&&x.semPromocao!=='sim'&&tel(x.telefone)&&(!cid||x.cidade===cid)&&(!vd||x.vendedorNome===vd)&&(!esc_||!env[x.id])&&(!q||norm(nomeC(x)+' '+(x.nome||'')+' '+(x.cidade||'')).includes(q))
+      &&(!cp||(cp==='30'?dias(ult[x.id])!=null&&dias(ult[x.id])<=30:cp==='parou'?dias(ult[x.id])!=null&&dias(ult[x.id])>30:!ult[x.id])))};
+  const semTel=clis.filter(x=>!tel(x.telefone)&&x.status!=='bloqueado').length,optOut=clis.filter(x=>x.semPromocao==='sim').length;
+  const render=()=>{const l=lista(),tot=clis.filter(x=>tel(x.telefone)&&x.semPromocao!=='sim'&&x.status!=='bloqueado').length;
+    $('#cpcont').textContent=`${Object.keys(env).length} de ${tot} clientes já receberam · ${l.length} na lista${semTel?` · ${semTel} sem telefone`:''}${optOut?` · ${optOut} não querem receber`:''}`;
+    $('#cplst').innerHTML=l.length?`<table class="t"><thead><tr><th>Cliente</th><th>Cidade</th><th>Telefone</th><th>Última compra</th><th></th></tr></thead><tbody>${l.slice(0,300).map(x=>`<tr><td><b>${esc(nomeC(x))}</b>${env[x.id]?`<div style="font-size:12px;color:#15803d">Enviado ${dth(env[x.id].em)} por ${esc(env[x.id].por)}</div>`:''}</td><td>${esc(x.cidade||'')}</td><td>${esc(x.telefone||'')}</td><td>${ult[x.id]?brData(ult[x.id]):'—'}</td>
+      <td style="white-space:nowrap"><button class="btn sm${env[x.id]?' o':''}" data-env="${esc(x.id)}">${env[x.id]?'Enviar de novo':'Enviar'}</button> ${env[x.id]?`<button class="btn o sm" data-desf="${esc(x.id)}">Desfazer</button>`:''} <button class="btn o sm" data-sair="${esc(x.id)}" title="Cliente pediu para não receber">Não quer</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty"><b>Ninguém nesta lista</b>Todos já receberam ou os filtros estão restritos.</div>'};
+  const enviar=async id=>{const x=clis.find(y=>y.id===id);if(!x)return;window.open('https://wa.me/'+tel(x.telefone)+'?text='+encodeURIComponent(texto(x)),'_blank','noopener');
+    env[id]={em:new Date().toISOString(),por:ME.nome};render();try{await api('campanhaEnviado',{id:c.id,clienteId:id})}catch(e){delete env[id];render();falha(e)}};
+  ['#cpq'].forEach(k=>$(k).oninput=render);['#cpcid','#cpvd','#cpcomp','#cpesc'].forEach(k=>$(k).onchange=render);
+  $('#cpv').onclick=prcCampanhas;$('#cpprox').onclick=()=>{const l=lista().filter(x=>!env[x.id]);if(!l.length)return toast('Todos desta lista já receberam.');enviar(l[0].id)};
+  $('#cpcopt').onclick=async()=>{try{await navigator.clipboard.writeText(texto({fantasia:'{nome}'}).replace('{nome}','{nome}'));toast('Texto copiado')}catch(e){toast('Não consegui copiar')}};
+  $('#cpcopimg').onclick=async()=>{try{const i=await bnCarregarImagem(c.imagem),cv=document.createElement('canvas');cv.width=i.naturalWidth;cv.height=i.naturalHeight;cv.getContext('2d').drawImage(i,0,0);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Imagem copiada. Cole (Ctrl+V) na conversa do WhatsApp.')}catch(e){toast('Não deu para copiar a imagem neste navegador. Use "Abrir/baixar imagem".')}};
+  $('#cplst').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.env)return enviar(b.dataset.env);
+    if(b.dataset.desf){const id=b.dataset.desf,old=env[id];delete env[id];render();try{await api('campanhaEnviado',{id:c.id,clienteId:id,desfazer:true})}catch(x){env[id]=old;render();falha(x)}return}
+    if(b.dataset.sair){const x=clis.find(y=>y.id===b.dataset.sair);if(!confirm(nomeC(x)+' não vai mais aparecer nas listas de promoção. Confirmar?'))return;try{await api('clienteSemPromocao',{clienteId:x.id,sem:true});x.semPromocao='sim';render();toast('Pronto: '+nomeC(x)+' não recebe mais promoções.')}catch(y){falha(y)}}};
+  render();
+}
+/* loja: link ?promo=ID abre a campanha */
+function abrirPromoDaURL(){
+  const id=new URLSearchParams(location.search).get('promo');if(!id||!CAT||!CAT.campanhas)return;const c=CAT.campanhas.find(x=>x.id===id);
+  if(!c){toast('Esta promoção já terminou. Veja os produtos da loja!');return}BN_POP_MOSTRADO=true;
+  const ps=c.produtos.map(pid=>CAT.produtos.find(p=>String(p.id)===String(pid))).filter(Boolean);
+  const o=document.createElement('div');o.className='bn-pop';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',c.nome);
+  o.innerHTML=`<div class="bn-pop-c" style="width:min(460px,100%);overflow:auto"><button class="bn-pop-x" aria-label="Fechar">×</button><div><img src="${esc(c.imagem)}" alt="${esc(c.nome)}"></div>
+    <div class="bn-pop-b"><b style="font-size:16px;text-align:center">${esc(c.nome)}</b>${c.validade?`<p>Válida até ${brData(c.validade)}</p>`:''}${c.cupom?`<p>Use o cupom <b>${esc(c.cupom)}</b> no carrinho.</p>`:''}
+    ${ps.map(p=>`<div class="cp-pp"><span>${esc(p.nome)}</span><b class="num">${p.preco==null?'':R$(p.preco)}</b><button class="btn y sm" data-cpadd="${esc(p.id)}">${p.preco==null?'Entrar':'Adicionar'}</button></div>`).join('')}</div></div>`;
+  const fechar=()=>o.remove();o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.bn-pop-x'))return fechar();const b=e.target.closest('[data-cpadd]');if(!b)return;const p=CAT.produtos.find(x=>String(x.id)===b.dataset.cpadd);
+    if(p.preco==null){fechar();abrirLogin('Entre para aproveitar a promoção.');return}addCarrinho(p,1);if(c.cupom&&!CUPOM){CUPOM=c.cupom;try{store.set('dm_cupom',c.cupom)}catch(x){}}b.textContent='No carrinho ✓'});
+  document.body.appendChild(o);try{history.replaceState(null,'',location.pathname)}catch(e){}
+}
+
 /* ---- Catálogo PDF ---- */
 const cdnPDF=()=>carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
 async function imgDataURL(src,max=360){
@@ -2243,10 +2396,10 @@ async function cadLista(aba){
 /* ---- Preços: cupons, regras comerciais e up-sell ---- */
 let PRC_ABA='';
 async function vPrecos(){
-  const comBanners=GESTAO();if(!PRC_ABA||(PRC_ABA==='banners'&&!comBanners))PRC_ABA=comBanners?'banners':'cupons';
+  const comBanners=GESTAO();if(!PRC_ABA||(/^(banners|campanhas)$/.test(PRC_ABA)&&!comBanners))PRC_ABA=comBanners?'banners':'cupons';
   M().innerHTML=`<div class="ph"><div><h1>Marketing</h1><p>Banners da loja, cupons de desconto, regras comerciais dos pedidos e sugestões de up-sell.</p></div></div>
-  <div class="fin-abas" role="tablist">${comBanners?'<button role="tab" data-pa="banners">Banners e aviso</button>':''}<button role="tab" data-pa="cupons">Cupons de desconto</button><button role="tab" data-pa="regras">Regras comerciais</button><button role="tab" data-pa="upsell">Up-sell</button></div><div id="prccorpo"><div class="empty"><b>Carregando…</b></div></div>`;
-  const abrir=a=>{PRC_ABA=a;$$('[data-pa]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pa===a));({cupons:prcCupons,regras:prcRegras,upsell:prcUpsell,banners:()=>vBanners($('#prccorpo'))})[a]()};
+  <div class="fin-abas" role="tablist">${comBanners?'<button role="tab" data-pa="banners">Banners e aviso</button><button role="tab" data-pa="campanhas">Campanhas WhatsApp</button>':''}<button role="tab" data-pa="cupons">Cupons de desconto</button><button role="tab" data-pa="regras">Regras comerciais</button><button role="tab" data-pa="upsell">Up-sell</button></div><div id="prccorpo"><div class="empty"><b>Carregando…</b></div></div>`;
+  const abrir=a=>{PRC_ABA=a;$$('[data-pa]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pa===a));({cupons:prcCupons,regras:prcRegras,upsell:prcUpsell,banners:()=>vBanners($('#prccorpo')),campanhas:prcCampanhas})[a]()};
   $$('[data-pa]').forEach(b=>b.onclick=()=>abrir(b.dataset.pa));abrir(PRC_ABA);
 }
 const brN=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
