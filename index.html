@@ -3506,7 +3506,19 @@ function mostrarRomaneio(r){
     const ip=e.target.closest('[data-imp]');if(ip){const p=r.paradas.find(x=>x.pedidoId===ip.dataset.imp);if(p)imprimirPedidosRomaneio(r,[p]);return}
     const it=e.target.closest('[data-itens]');if(it){const p=r.paradas.find(x=>x.pedidoId===it.dataset.itens);const mi=modal(`<header><h3>Pedido #${p.numero} · ${esc(p.cliente)}</h3><button data-fechar>×</button></header><div class="body"><div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Qtd.</th></tr></thead><tbody>${p.itens.map(i=>`<tr><td>${esc(i.nome)}</td><td class="r num">${i.qtd} ${esc(i.unidade||'')}</td></tr>`).join('')}</tbody></table></div></div><footer><button class="btn o" data-imp1>Imprimir pedido</button></footer>`);const b1=mi.querySelector('[data-imp1]');if(b1)b1.onclick=()=>imprimirPedidosRomaneio(r,[p])}};
 }
-function imprimir(html,pagina){$('#pageSize').textContent='@media print{@page{'+pagina+'}}';$('#printArea').innerHTML=html;setTimeout(()=>{try{window.print()}catch(e){toast('A impressão foi bloqueada pelo navegador')}},80)}
+/* Impressão (16/12/2026): sempre abre a visualização antes; dali imprime, salva em PDF ou abre em nova aba. */
+function imprimirDireto(html,pagina){$('#pageSize').textContent='@media print{@page{'+pagina+'}}';$('#printArea').innerHTML=html;setTimeout(()=>{try{window.print()}catch(e){toast('A impressão foi bloqueada pelo navegador')}},80)}
+function imprimir(html,pagina){
+  const a4=/A4/i.test(pagina||''),larg=(String(pagina||'').match(/size:\s*(\d+)mm/)||[])[1];
+  const m=modal(`<header><h3>Visualizar documento</h3><button data-fechar aria-label="Fechar">×</button></header>
+    <div class="body" style="background:#e9edf5;padding:14px"><div id="prevFolha" style="background:#fff;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.15);${a4?'width:min(100%,210mm);padding:6mm;':larg?'width:'+larg+'mm;padding:2mm;':'width:min(100%,210mm);padding:6mm;'}overflow:auto">${html}</div></div>
+    <footer><button class="btn o" data-fechar>Fechar</button><button class="btn o" id="prevAba">Abrir em nova aba</button><button class="btn o" id="prevPdf">Salvar em PDF</button><button class="btn" id="prevImp">Imprimir</button></footer>`,{wide:true});
+  m.querySelector('#prevImp').onclick=()=>{m.fechar();imprimirDireto(html,pagina)};
+  m.querySelector('#prevPdf').onclick=()=>{m.fechar();toast('Na janela de impressão, escolha o destino "Salvar como PDF".');setTimeout(()=>imprimirDireto(html,pagina),400)};
+  m.querySelector('#prevAba').onclick=()=>{const w=window.open('','_blank');if(!w){toast('O navegador bloqueou a nova aba. Libere os pop-ups do App.');return}
+    const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+    w.document.open();w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Documento · Damião Pães</title><style>${css}</style><style>@page{${pagina||'size:A4;margin:10mm'}}body{background:#fff}@media print{body *{visibility:visible!important}}.barra{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;padding:10px;background:#0b2a7a}@media print{.barra{display:none}}</style></head><body><div class="barra"><button class="btn y" onclick="print()">Imprimir ou salvar em PDF</button></div>${html}</body></html>`);w.document.close()};
+}
 /* nome curto do produto para etiqueta (cadastrado em Produtos; se vazio, resume o nome) */
 function siglaAuto(n){let t=String(n||'').split(',')[0].replace(/\b(caixa|cx|pacote|pct|c\/|com|und|unid|unidades|de|da|do)\b.*$/i,'').trim();return (t||String(n||'')).toUpperCase().slice(0,18).trim()}
 /* uma etiqueta por caixa de cada produto, só um produto por etiqueta: 9 cx de HG + 5 cx de DG = 9 etiquetas "HG" e 5 "DG" ("Caixa 1 de 14") */
