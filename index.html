@@ -3337,6 +3337,59 @@ async function editarRomaneioTela(r){
     try{toast('Salvando e recalculando a rota…');const nr=await api('editarRomaneio',{id:r.id,pedidoIds:ids,caixas,otimizar:$('#eotim').checked});toast('Romaneio atualizado.');mostrarRomaneio(nr)}
     catch(x){b.disabled=false;falha(x)}};
 }
+/* Documento detalhado do plano de carga (16/12/2026): textos explicativos, mapa da van e gráfico por parada,
+   no mesmo espírito do documento "Carregamento inteligente e giro de estoque". */
+function docCargaDetalhado(r,pl,t,ls,prods,lojaNome,pend){
+  const azul='#2563eb',cinza='#9aa3b2',amarelo='#e8a800',tinta='#13213f',suave='#6b7a99';
+  const fabBlocos=[];pl.st.slice().reverse().forEach(s=>{const q=s.linhas.reduce((a,x)=>a+x.fab,0);if(q>0)fabBlocos.push({rot:'P'+s.p.ordem,q,tipo:'fab'})});
+  const repQ=+t.rep||0;if(repQ>0)fabBlocos.push({rot:'Reposição',q:repQ,tipo:'rep'});
+  const lojaBlocos=pl.st.slice().reverse().map(s=>({rot:'P'+s.p.ordem,q:s.tl+s.tf,l:s.tl,f:s.tf,tipo:s.origem}));
+  const W=760,x0=84,x1=736;
+  const fmt=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:3});
+  const van=(y,blocos)=>{const n=Math.max(1,blocos.length),w=(x1-x0-8)/n,fs=w<42?9:w<60?10.5:12.5;
+    return `<rect x="24" y="${y}" width="52" height="80" rx="8" fill="#eef2fb" stroke="${cinza}"/><text x="50" y="${y+44}" text-anchor="middle" font-size="10.5" fill="${suave}">Cabine</text><rect x="${x0-4}" y="${y}" width="${x1-x0+8}" height="80" rx="8" fill="none" stroke="${cinza}"/>`+
+      blocos.map((b,i)=>{const x=x0+i*w+2,cx=x+(w-4)/2;let fundo='';
+        if(b.tipo==='rep')fundo=`<rect x="${x}" y="${y+8}" width="${w-4}" height="64" rx="6" fill="${amarelo}" fill-opacity=".18" stroke="${amarelo}" stroke-width="2"/>`;
+        else if(b.tipo==='loja')fundo=`<rect x="${x}" y="${y+8}" width="${w-4}" height="64" rx="6" fill="${azul}" fill-opacity=".14" stroke="${azul}" stroke-width="2"/>`;
+        else if(b.tipo==='misto')fundo=`<rect x="${x}" y="${y+8}" width="${w-4}" height="64" rx="6" fill="none" stroke="${cinza}"/><rect x="${x+(w-4)/2}" y="${y+9}" width="${(w-4)/2-1}" height="62" rx="5" fill="${azul}" fill-opacity=".18"/>`;
+        else fundo=`<rect x="${x}" y="${y+8}" width="${w-4}" height="64" rx="6" fill="none" stroke="${cinza}"/>`;
+        return fundo+`<text x="${cx}" y="${y+36}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${tinta}">${esc(b.rot)}</text><text x="${cx}" y="${y+56}" text-anchor="middle" font-size="${fs-1.5}" fill="${suave}">${fmt(b.q)}</text>`}).join('')};
+  const svgVan=`<svg viewBox="0 0 ${W} 330" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif">
+    <text x="24" y="22" font-size="15" font-weight="700" fill="${tinta}">A loja entra por último e abastece as primeiras paradas</text>
+    <text x="24" y="58" font-size="13" font-weight="700" fill="${tinta}">1. Saindo da fábrica</text>${van(68,fabBlocos)}
+    <line x1="380" y1="154" x2="380" y2="196" stroke="${cinza}" stroke-width="1.5"/><path d="M374 190 L380 200 L386 190 Z" fill="${cinza}"/>
+    <text x="392" y="182" font-size="11.5" fill="${suave}">Na loja ${esc(lojaNome)}: sai a reposição, entram ${fmt(t.l)} da loja na porta</text>
+    <text x="24" y="222" font-size="13" font-weight="700" fill="${tinta}">2. Saindo da loja</text>${van(232,lojaBlocos)}
+    </svg>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:9.5pt;color:${suave};margin:2mm 0 0"><span><b style="display:inline-block;width:12px;height:12px;border:1.5px solid ${cinza};border-radius:3px;vertical-align:middle"></b> Da fábrica</span><span><b style="display:inline-block;width:12px;height:12px;background:${azul}33;border:1.5px solid ${azul};border-radius:3px;vertical-align:middle"></b> Da loja (giro do estoque)</span><span><b style="display:inline-block;width:12px;height:12px;background:${amarelo}33;border:1.5px solid ${amarelo};border-radius:3px;vertical-align:middle"></b> Reposição que fica na loja</span><span>Os números são a quantidade de itens de cada parada. Fundo = cabine; porta = começo da rota.</span></div>`;
+  const maxQ=Math.max(1,...pl.st.map(s=>s.tl+s.tf)),n=pl.st.length,band=(x1-60)/Math.max(1,n),bw=Math.min(46,band*.6),base=250,alt=180;
+  const svgBar=`<svg viewBox="0 0 ${W} 300" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif">
+    <text x="24" y="22" font-size="15" font-weight="700" fill="${tinta}">${t.l?`${fmt(t.l)} de ${fmt(t.l+t.f)} itens saem da loja, todos nas primeiras paradas`:'Toda a carga sai da fábrica nesta rota'}</text>
+    <line x1="56" y1="${base}" x2="${x1}" y2="${base}" stroke="${cinza}"/>
+    ${pl.st.map((s,i)=>{const x=60+i*band+(band-bw)/2,hl=s.tl/maxQ*alt,hf=s.tf/maxQ*alt;
+      return `${s.tl?`<rect x="${x}" y="${base-hl}" width="${bw}" height="${hl}" fill="${azul}" fill-opacity=".45" stroke="${azul}"/>`:''}${s.tf?`<rect x="${x}" y="${base-hl-hf}" width="${bw}" height="${hf}" fill="${cinza}"/>`:''}
+      <text x="${x+bw/2}" y="${base-hl-hf-6}" text-anchor="middle" font-size="11" font-weight="700" fill="${tinta}">${fmt(s.tl+s.tf)}</text>
+      <text x="${x+bw/2}" y="${base+16}" text-anchor="middle" font-size="11" fill="${suave}">P${s.p.ordem}</text>`}).join('')}
+    <text x="400" y="292" text-anchor="middle" font-size="11" fill="${suave}">Paradas na ordem da rota (P1 = primeira entrega) · azul = da loja · cinza = da fábrica</text></svg>`;
+  const lista=l=>l.length?l.map(h=>h.replace(/<input[^>]*>/g,'<span style="display:inline-block;width:11px;height:11px;border:1.2px solid #333;border-radius:2px;margin-right:6px"></span>').replace(/<label[^>]*>/g,'<div style="display:flex;gap:6px;padding:1.6mm 0;border-bottom:.3mm solid #dfe5f2">').replace(/<\/label>/g,'</div>')).join(''):'<p style="color:#6b7a99">—</p>';
+  const kpi=(l,v,s,c)=>`<div style="flex:1;border:.4mm solid ${c||'#dfe5f2'};background:${c?c+'18':'#fff'};border-radius:3mm;padding:3mm"><div style="font-size:8.5pt;color:${suave};text-transform:uppercase;letter-spacing:.04em">${l}</div><div style="font-size:17pt;font-weight:700;color:${tinta}">${v}</div><div style="font-size:8.5pt;color:${suave}">${s}</div></div>`;
+  const h2=t=>`<h2 style="font-size:13pt;margin:6mm 0 2mm;color:${tinta};border-bottom:.5mm solid #f5d23e;padding-bottom:1mm">${t}</h2>`;
+  return `<div class="pr-rom" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;color:${tinta}">
+   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;border-bottom:.8mm solid #0b2a7a;padding-bottom:2mm"><div><div style="font-size:9pt;color:${suave}">Damião Pães · Logística</div><h1 style="margin:1mm 0 0;font-size:18pt">Plano de carga detalhado · Romaneio ${esc(r.numero)}</h1></div><div style="text-align:right;font-size:10pt">${dt(r.data+'T12:00:00')}<br>Loja: <b>Damião ${esc(lojaNome)}</b>${r.motorista?'<br>Motorista: '+esc(r.motorista):''}</div></div>
+   <p style="font-size:11pt;margin:4mm 0 2mm"><b>Resumo:</b> ${pend.length} entregas e ${fmt(t.l+t.f)} itens. A fábrica carrega ${fmt(t.f)}; a loja ${esc(lojaNome)} completa com ${fmt(t.l)}${t.rep?`, e ${fmt(t.rep)} ficam na loja como reposição`:''}. A van não precisa ser descarregada na loja.</p>
+   <div style="display:flex;gap:3mm;margin:3mm 0">${kpi('Na rota',fmt(t.l+t.f),pend.length+' entregas')}${kpi('Sai da fábrica',fmt(t.f),'carrega só a diferença')}${kpi('Sai da loja',fmt(t.l),'giro do estoque','#2563eb')}${kpi('Reposição p/ loja',fmt(t.rep),'fica na loja','#e8a800')}</div>
+   ${h2('As três regras do carregamento')}
+   <p style="font-size:10.5pt;margin:1mm 0"><b>1. Último a entregar, primeiro a entrar.</b> A van é como uma pilha: o que entra primeiro fica no fundo. Por isso a fábrica carrega da última parada para a primeira, e a primeira entrega fica na porta.</p>
+   <p style="font-size:10.5pt;margin:1mm 0"><b>2. A loja abastece o começo da rota.</b> O que vem da loja entra depois da fábrica e fica na porta. Por isso o estoque da loja vai para as primeiras paradas, até acabar, e a fábrica só carrega o que falta.</p>
+   <p style="font-size:10.5pt;margin:1mm 0"><b>3. A reposição da loja entra por último na fábrica.</b> Ela fica na porta e é a primeira a sair na loja, liberando o espaço para as caixas que a loja manda para a rota.</p>
+   ${h2('Mapa da van')}${svgVan}
+   ${h2('Itens por parada e de onde saem')}${svgBar}
+   <div style="break-before:page;page-break-before:always"></div>
+   ${h2('1. Carregar na fábrica (o primeiro da lista vai no fundo)')}${lista(ls.fab)}
+   ${h2('2. Na loja '+esc(lojaNome)+' (primeiro tira a reposição; a P1 entra por último, na porta)')}${lista(ls.loja)}
+   ${h2('3. Rota: o que entregar em cada parada')}${ls.rota.join('')}
+   <p style="font-size:8.5pt;color:${suave};margin-top:6mm">Gerado pelo App Damião em ${new Date().toLocaleString('pt-BR')}. Quantidades da loja conforme o estoque digitado/salvo no Carregamento inteligente.</p></div>`;
+}
 /* ---- Carregamento inteligente (15/12/2026): o estoque da loja abastece as primeiras paradas, a fábrica as últimas.
    Na fábrica carrega-se da última parada para a primeira e, por último, a reposição da loja (fica na porta).
    Na loja: tira a reposição e põe as caixas da loja na porta, a P1 por último. ---- */
@@ -3389,7 +3442,7 @@ async function telaCarregamento(r,lojaEsc){
     <div class="card" style="padding:16px"><h3 style="margin:0">1. Carregar na fábrica</h3><p style="margin:2px 0 8px;font-size:13px;color:var(--muted)">De cima para baixo: o primeiro vai no fundo da van.</p><div id="cgf"></div></div>
     <div class="card" style="padding:16px"><h3 style="margin:0">2. Na loja</h3><p style="margin:2px 0 8px;font-size:13px;color:var(--muted)">Primeiro descarrega a reposição, depois põe as caixas na porta. A P1 entra por último.</p><div id="cgl"></div></div>
     <div class="card" style="padding:16px"><h3 style="margin:0">3. Rota</h3><p style="margin:2px 0 8px;font-size:13px;color:var(--muted)">De onde sai cada entrega.</p><div id="cgr"></div></div></div>
-   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn o" id="cglimpa">Desmarcar tudo</button><button class="btn y" id="cgimp">Imprimir plano de carga (A4)</button></div>`;
+   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn o" id="cglimpa">Desmarcar tudo</button><button class="btn o" id="cgimp">Documento simplificado (A4)</button><button class="btn y" id="cgdet">Documento detalhado (A4)</button></div>`;
   let atual=desenhar();
   $('#cgloja').onchange=()=>telaCarregamento(r,$('#cgloja').value);
   const ler=e=>{const t=e.target,v=Math.max(0,parseFloat(String(t.value).replace(',','.'))||0);if(t.dataset.disp)disp[t.dataset.disp]=v;else if(t.dataset.rep)rep[t.dataset.rep]=v;else return;atual=desenhar()};
@@ -3398,6 +3451,7 @@ async function telaCarregamento(r,lojaEsc){
   $('#cglimpa').onclick=()=>{marcas={};store.set(chaveMarca,'{}');atual=desenhar()};
   $('#cgzera').onclick=()=>{ordemProd.forEach(k=>{const b=bl[k];disp[k]=b!=null&&b>0?Math.floor(b):0;const i=$(`[data-disp="${k}"]`);if(i)i.value=disp[k]});atual=desenhar()};
   $('#cgsalva').onclick=async()=>{const b=$('#cgsalva');b.disabled=true;try{const s=await api('salvarCarregamento',{id:r.id,loja,disponivel:disp,reposicao:rep});toast('Quantidades salvas. O motorista vê o mesmo plano no celular.');if(s&&s.em)salvo.em=s.em}catch(e){falha(e)}finally{b.disabled=false}};
+  $('#cgdet').onclick=()=>{const {pl,t,ls}=atual;imprimir(docCargaDetalhado(r,pl,t,ls,prods,lojaNome,pend),'size:A4;margin:10mm')};
   $('#cgimp').onclick=()=>{const {t,ls}=atual,tira=h=>h.replace(/<input[^>]*>/g,'☐');
     imprimir(`<div class="pr-rom"><h1>Plano de carga · Romaneio ${esc(r.numero)}</h1><div>${dt(r.data+'T12:00:00')} · ${pend.length} entregas · ${qtdBR(t.l+t.f)} na rota · ${qtdBR(t.f)} da fábrica · ${qtdBR(t.l)} da loja · ${qtdBR(t.rep)} de reposição</div>
      <h2 style="font-size:13pt;margin:5mm 0 1mm">1. Carregar na fábrica (o primeiro vai no fundo)</h2>${tira(ls.fab.join(''))||'—'}
