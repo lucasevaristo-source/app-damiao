@@ -1198,7 +1198,7 @@ async function pdfCompra(o){
   try{d.addImage(LOGO,'JPEG',X,8,30,22)}catch(e){}
   t('ORDEM DE COMPRA',Rr,14,{b:1,s:16,a:'right'});t('Nº '+num,Rr,21,{b:1,s:13,a:'right'});
   t((LOJA.lojaRazao||'Damião Pães').toUpperCase(),X+34,14,{b:1,s:10});t('Emitida em '+new Date(o.data).toLocaleString('pt-BR').replace(',',' às')+(o.usuario?' · por '+o.usuario:''),X+34,19,{s:8.5,c:80});
-  if(o.entrega)t('Entrega desejada: '+brData(o.entrega),X+34,24,{b:1,s:9});
+  if(o.entrega)t('Entrega desejada: '+brData(o.entrega),X+34,24,{b:1,s:9});if(o.lojaNome)t('Para a loja: Damião '+o.lojaNome+(o.manual?' · ordem manual':''),X+34,29,{b:1,s:9});
   d.setDrawColor(200);d.line(X,32,Rr,32);
   t('Fornecedor',X,38,{s:8,c:100});t(o.fornecedor,X,43,{b:1,s:11,w:120});
   const tc=(o.itens||[]).filter(i=>i.grupo==='caixas').reduce((s,i)=>s+i.qtd,0);
@@ -1229,15 +1229,15 @@ async function compraPdfAcao(o,acao){
 }
 function botoesCompraPdf(o){return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-cpdf="ver" data-oc="${esc(o.id)}">Visualizar PDF</button><button class="btn sm o" data-cpdf="baixar" data-oc="${esc(o.id)}">Baixar PDF</button><button class="btn sm o" data-cpdf="whats" data-oc="${esc(o.id)}">Enviar no WhatsApp</button></div>`}
 async function vCompras(){
-  M().innerHTML=`<div class="ph"><div><h1>Compras</h1><p>Escolha os pedidos e gere a ordem de compra em PDF para o fornecedor. Pães em caixa são somados em caixas; os demais produtos em unidades.</p></div>
-    <div class="toolbar"><button class="btn" id="cpnova">Nova ordem</button><button class="btn o" id="cphist">Ordens geradas</button></div></div><div id="cpcorpo"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
+  M().innerHTML=`<div class="ph"><div><h1>Compras</h1><p>Escolha os pedidos, ou crie uma ordem manual para uma loja, e gere a ordem de compra em PDF para o fornecedor. Pães em caixa são somados em caixas; os demais produtos em unidades.</p></div>
+    <div class="toolbar"><button class="btn" id="cpnova">Nova ordem</button><button class="btn y" id="cpmanual">Criar ordem manual</button><button class="btn o" id="cphist">Ordens geradas</button></div></div><div id="cpcorpo"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
   let OCS=[];const carregarOCs=async()=>{try{OCS=await apiRede('comprasListar',{},true)}catch(e){OCS=[]}};
   const nOC=n=>String(n).padStart(4,'0');
   const hist=async()=>{$('#cpcorpo').innerHTML='<div class="empty"><b>Carregando…</b></div>';await carregarOCs();
-    $('#cpcorpo').innerHTML=OCS.length?OCS.map(o=>`<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Ordem Nº ${nOC(o.numero)} · ${esc(o.fornecedor)}</b><span>${dth(o.data)}</span></div><p style="margin:6px 0">${o.pedidos.length} pedido(s) · <b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s)${o.entrega?' · entrega '+brData(o.entrega):''} · por ${esc(o.usuario)}${o.alteradoEm?' · alterada por '+esc(o.alteradoPor)+' em '+dth(o.alteradoEm):''}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${botoesCompraPdf(o)}<button class="btn sm o" data-ocalt="${esc(o.id)}">Alterar</button><button class="btn sm o" data-ocexc="${esc(o.id)}" style="color:var(--red)">Excluir</button></div></div>`).join(''):'<div class="empty"><b>Nenhuma ordem gerada ainda</b></div>';
+    $('#cpcorpo').innerHTML=OCS.length?OCS.map(o=>`<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Ordem Nº ${nOC(o.numero)} · ${esc(o.fornecedor)}${o.lojaNome?' · Damião '+esc(o.lojaNome):''}${o.manual?' <span class="pill p-info">Manual</span>':''}</b><span>${dth(o.data)}</span></div><p style="margin:6px 0">${o.manual?'Sem pedidos':o.pedidos.length+' pedido(s)'} · <b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s)${o.entrega?' · entrega '+brData(o.entrega):''} · por ${esc(o.usuario)}${o.alteradoEm?' · alterada por '+esc(o.alteradoPor)+' em '+dth(o.alteradoEm):''}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${botoesCompraPdf(o)}<button class="btn sm o" data-ocalt="${esc(o.id)}">Alterar</button><button class="btn sm o" data-ocexc="${esc(o.id)}" style="color:var(--red)">Excluir</button></div></div>`).join(''):'<div class="empty"><b>Nenhuma ordem gerada ainda</b></div>';
     $('#cpcorpo').onclick=async e=>{const b=e.target.closest('[data-cpdf],[data-ocalt],[data-ocexc]');if(!b)return;const o=OCS.find(x=>x.id===(b.dataset.oc||b.dataset.ocalt||b.dataset.ocexc));if(!o)return;
       if(b.dataset.cpdf)return compraPdfAcao(o,b.dataset.cpdf);
-      if(b.dataset.ocalt)return nova(o);
+      if(b.dataset.ocalt)return o.manual?manual(o):nova(o);
       if(!confirm(`Excluir a ordem de compra Nº ${nOC(o.numero)}? Os pedidos dela voltam a ficar disponíveis para outra ordem.`))return;
       b.disabled=true;try{await api('compraExcluir',{id:o.id});toast('Ordem Nº '+nOC(o.numero)+' excluída.');hist()}catch(er){falha(er);b.disabled=false}};
   };
@@ -1297,7 +1297,55 @@ async function vCompras(){
       }catch(e){falha(e)}finally{enviando=false;if($('#cpgerar')){$('#cpgerar').textContent=txt;$('#cpgerar').disabled=false}}};
     render();
   };
-  $('#cpnova').onclick=()=>nova();$('#cphist').onclick=hist;nova();
+  /* ordem de compra manual (15/12/2026): sem pedidos, com a loja Damião obrigatória e o estoque atual de cada produto */
+  const manual=async(edit)=>{
+    $('#cpcorpo').onclick=null;$('#cpcorpo').innerHTML='<div class="empty"><b>Carregando produtos e estoque…</b></div>';
+    let prods=[],forn={principal:'',lista:[]};
+    let semEstoque=false;
+    try{try{prods=await api('estoqueSaldos',{},true)}catch(e1){semEstoque=true;const c=await api('produtosPainel',{},true);prods=(c.produtos||[]).filter(p=>p.situacao!=='I').map(p=>({id:p.id,nome:p.nome,codigo:p.codigo||'',unidade:p.unidade||''}))}forn=await api('comprasFornecedores',{},true).catch(()=>forn)}catch(e){$('#cpcorpo').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+    const ordemG=g=>GRUPOS_COMPRA.findIndex(x=>x[0]===g);
+    const lista=prods.map(p=>({...p,grupo:grupoCompra({nome:p.nome,unidade:p.unidade})})).sort((a,b)=>ordemG(a.grupo)-ordemG(b.grupo)||norm(a.nome).localeCompare(norm(b.nome)));
+    const qtd={};if(edit)(edit.itens||[]).forEach(i=>{if(i.produtoId)qtd[String(i.produtoId)]=+i.qtd||0});
+    const extras=edit?(edit.itens||[]).filter(i=>!i.produtoId||!lista.some(p=>String(p.id)===String(i.produtoId))):[];
+    const amanha=new Date(Date.now()+864e5),iso=x=>x.toLocaleDateString('sv-SE');
+    $('#cpcorpo').innerHTML=`${semEstoque?'<div class="msg info" style="margin-bottom:10px">Seu usuário não tem acesso ao estoque: o estoque atual não aparece, mas você pode fazer a ordem normalmente.</div>':''}${edit?`<div class="msg" style="margin-bottom:10px">Alterando a ordem manual <b>Nº ${nOC(edit.numero)}</b>.</div>`:''}
+      <div class="card" style="padding:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="min-width:220px"><label for="cmloja">Loja Damião (obrigatório)</label><select class="inp" id="cmloja"><option value="">Escolha a loja…</option><option value="tatui"${edit&&edit.loja==='tatui'?' selected':''}>Damião Tatuí</option><option value="jundiai"${edit&&edit.loja==='jundiai'?' selected':''}>Damião Jundiaí</option></select></div>
+        <div class="field" style="flex:1;min-width:200px"><label for="cmbusca">Buscar produto</label><input class="inp" id="cmbusca" placeholder="Nome ou código"></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cmsopedir"> Mostrar só o que vou pedir</label></div>
+      <div class="card" style="padding:0;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px;flex-wrap:wrap"><b id="cmcont">Nenhum produto na ordem</b><b id="cmcx" style="font-size:17px"></b></div><div id="cmlista"></div></div>
+      <div class="card" style="padding:14px;margin-top:10px;display:flex;flex-direction:column;gap:12px">
+        <div class="grid2"><div class="field"><label for="cmforn">Fornecedor (fábrica)</label><select class="inp" id="cmforn">${forn.lista.map(f=>`<option value="${esc(f.id)}"${(edit?String(edit.fornecedorId)===f.id:f.id===forn.principal)?' selected':''}>${esc(f.nome)}${f.id===forn.principal?' (principal)':''}</option>`).join('')||'<option value="">DAMIAO BURGUER SHOP LTDA</option>'}</select></div>
+        <div class="field"><label for="cment">Entrega desejada</label><input class="inp" type="date" id="cment" value="${edit?esc(edit.entrega):iso(amanha)}"></div></div>
+        <div class="field"><label for="cmobs">Observações para a fábrica</label><textarea class="inp" id="cmobs" rows="2" maxlength="1000">${edit?esc(edit.obs):''}</textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn o" id="cmcancel">${edit?'Cancelar':'Voltar'}</button><button class="btn g" id="cmgerar" disabled>${edit?'Salvar alterações':'Gerar ordem de compra'}</button></div></div>`;
+    const loja=()=>$('#cmloja').value;
+    const itens=()=>lista.filter(p=>(qtd[String(p.id)]||0)>0).map(p=>({produtoId:String(p.id),codigo:p.codigo||'',nome:p.nome,unidade:p.unidade||'',grupo:p.grupo,qtd:qtd[String(p.id)]})).concat(extras.filter(i=>+i.qtd>0));
+    const resumo=()=>{const l=itens(),cx=l.filter(i=>i.grupo==='caixas').reduce((s,i)=>s+(+i.qtd||0),0);
+      $('#cmcont').textContent=l.length?l.length+' produto(s) na ordem':'Nenhum produto na ordem';$('#cmcx').textContent=cx?qtdBRc(cx)+' caixas de pão':'';
+      $('#cmgerar').disabled=!l.length||!loja()};
+    const render=()=>{const q=norm($('#cmbusca').value),so=$('#cmsopedir').checked,lj=loja();
+      const vis=lista.filter(p=>(!q||norm(p.nome+' '+(p.codigo||'')).includes(q))&&(!so||(qtd[String(p.id)]||0)>0));
+      $('#cmlista').innerHTML=vis.length?GRUPOS_COMPRA.map(([g,tit,un])=>{const l=vis.filter(p=>p.grupo===g);return l.length?`<h4 style="margin:0;padding:10px 14px;background:var(--page)">${tit}</h4><div class="scroll" style="border-radius:0;border-left:0;border-right:0"><table class="t"><thead><tr><th>Código</th><th>Produto</th><th class="r">Estoque atual${lj?' · '+(lj==='tatui'?'Tatuí':'Jundiaí'):''}</th><th class="r" style="width:170px">Pedir</th></tr></thead><tbody>${l.map(p=>{const k=String(p.id),s=lj?p[lj]:null;return `<tr><td>${esc(p.codigo||'')}</td><td><b>${esc(p.nome)}</b></td><td class="r num"${s!=null&&s<=0?' style="color:var(--red)"':''}>${lj?(s==null?'—':qtdBRc(s)+' '+un):'<span style="color:var(--muted)">escolha a loja</span>'}</td><td class="r" style="white-space:nowrap"><input class="inp num" data-cmq="${esc(k)}" value="${qtd[k]||''}" placeholder="0" inputmode="decimal" style="width:90px;height:36px;text-align:right;display:inline-block" aria-label="Quantidade a pedir de ${esc(p.nome)}"> ${un==='cx'?'cx':'un'}</td></tr>`}).join('')}</tbody></table></div>`:''}).join(''):'<div class="empty"><b>Nenhum produto encontrado</b>Mude a busca.</div>';
+      resumo()};
+    $('#cmloja').onchange=render;$('#cmbusca').oninput=render;$('#cmsopedir').onchange=render;
+    $('#cmlista').oninput=e=>{const i=e.target.closest('[data-cmq]');if(!i)return;const v=parseFloat(String(i.value).replace(',','.'));if(isFinite(v)&&v>0)qtd[i.dataset.cmq]=Math.round(v*1000)/1000;else delete qtd[i.dataset.cmq];resumo()};
+    $('#cmcancel').onclick=()=>edit?hist():nova();
+    let idOC=crypto.randomUUID(),enviando=false;
+    $('#cmgerar').onclick=async()=>{if(enviando)return;if(!loja()){toast('Escolha para qual loja Damião é a ordem: Tatuí ou Jundiaí.');$('#cmloja').focus();return}
+      const l=itens();if(!l.length){toast('Informe a quantidade de pelo menos um produto.');return}
+      const fs=$('#cmforn'),fo=fs.selectedOptions[0],b=$('#cmgerar'),txt=b.textContent;enviando=true;b.disabled=true;b.textContent='Salvando…';
+      try{const dados={manual:true,loja:loja(),pedidos:[],itens:l,fornecedorId:fs.value,fornecedor:fo?fo.textContent.replace(/ \(principal\)$/,''):'',entrega:$('#cment').value,obs:$('#cmobs').value.trim()};
+        const o=edit?await api('compraAlterar',{...dados,id:edit.id}):await api('compraSalvar',{...dados,id:idOC});
+        if(!edit)idOC=crypto.randomUUID();
+        const m=modal(`<header><h3>Ordem de compra Nº ${nOC(o.numero)} ${edit?'alterada':'gerada'}</h3><button data-fechar>×</button></header><div class="body" style="display:flex;flex-direction:column;gap:12px"><p><b>Damião ${esc(o.lojaNome||'')}</b> · ${o.totalCaixas?'<b>'+qtdBRc(o.totalCaixas)+' caixas de pão</b> · ':''}${o.itens.length} produto(s) · ${esc(o.fornecedor)}</p><p style="margin:0;font-size:13px;color:var(--muted)">Envie o PDF para a fábrica.</p>${botoesCompraPdf(o)}</div>`);
+        m.onclick=e=>{const x=e.target.closest('[data-cpdf]');if(x)compraPdfAcao(o,x.dataset.cpdf)};
+        if(edit){enviando=false;return hist()}
+        for(const k in qtd)delete qtd[k];render();
+      }catch(e){falha(e)}finally{enviando=false;if($('#cmgerar')){$('#cmgerar').textContent=txt;resumo()}}};
+    render();
+  };
+  $('#cpnova').onclick=()=>nova();$('#cpmanual').onclick=()=>manual();$('#cphist').onclick=hist;nova();
 }
 /* ===================== ANÁLISES (11/12/2026) — Master e Administrador ===================== */
 let AN_CHARTS=[];
