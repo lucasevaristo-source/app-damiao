@@ -1643,11 +1643,16 @@ async function vAnalises(){
         <option value="mes">Mês atual</option><option value="mesant">Mês anterior</option><option value="d30">Últimos 30 dias</option><option value="d60">Últimos 60 dias</option><option value="d90">Últimos 90 dias</option><option value="d120">Últimos 120 dias</option><option value="m6">Últimos 6 meses</option><option value="ano">Último ano</option><option value="mesames">Comparar um mês com outro</option><option value="pers">Personalizado</option></select></div>
       <span id="anmm" hidden style="display:contents"><div class="field"><label for="anma">Mês</label><input class="inp" type="month" id="anma" value="${mesAtual}"></div><div class="field"><label for="anmb">Comparar com</label><input class="inp" type="month" id="anmb" value="${mesAnt}"></div></span>
       <span id="anpp" hidden style="display:contents"><div class="field"><label for="ande">De</label><input class="inp" type="date" id="ande"></div><div class="field"><label for="anate">Até</label><input class="inp" type="date" id="anate"></div><div class="field"><label for="ancde">Comparar de (opcional)</label><input class="inp" type="date" id="ancde"></div><div class="field"><label for="ancate">até</label><input class="inp" type="date" id="ancate"></div></span>
+      <div class="field"><label for="anloja">Loja</label><select class="inp" id="anloja"><option value="">Todas as lojas</option><option value="tatui">Damião Tatuí</option><option value="jundiai">Damião Jundiaí</option></select></div>
+      <div class="field"><label for="anven">Vendedor</label><select class="inp" id="anven"><option value="">Todos os vendedores</option></select></div>
+      <div class="field"><label for="ancid">Cidade</label><select class="inp" id="ancid"><option value="">Todas as cidades</option></select></div>
       <button class="btn" id="anir">Analisar</button></div>
     <div id="anbody" style="margin-top:12px"><div class="empty"><b>Carregando a análise…</b></div></div>`;
   const tipo=$('#antipo');
   const mostra=()=>{$('#anmm').hidden=tipo.value!=='mesames';$('#anpp').hidden=tipo.value!=='pers';$('#anmm').style.display=tipo.value==='mesames'?'contents':'none';$('#anpp').style.display=tipo.value==='pers'?'contents':'none'};
   tipo.onchange=()=>{mostra();if(!/mesames|pers/.test(tipo.value))rodar()};mostra();
+  const anFiltrosOpcoes=f=>{if(!f)return;const pr=(id,l,t)=>{const s=$(id),v=s.value;s.innerHTML=`<option value="">${t}</option>`+l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');if(v&&!l.includes(v))s.insertAdjacentHTML('beforeend',`<option selected>${esc(v)}</option>`)};pr('#anven',f.vendedores||[],'Todos os vendedores');pr('#ancid',f.cidades||[],'Todas as cidades')};
+  ['#anloja','#anven','#ancid'].forEach(k=>$(k).onchange=()=>rodar());
   $('#anir').onclick=()=>rodar();$('#anprint').onclick=()=>window.print();
   $('#anpdf').onclick=async e=>{const b=e.currentTarget;if(!ULT){toast('Espere a análise terminar de carregar.');return}b.disabled=true;const t0=b.textContent;
     try{await anSalvarPDF(ULT,m=>b.textContent=m)}catch(x){falha(x)}finally{b.disabled=false;b.textContent=t0}};
@@ -1660,7 +1665,8 @@ async function vAnalises(){
     else if(tipo.value==='pers'){if(!$('#ande').value||!$('#anate').value)return toast('Escolha as datas De e Até.');p=anPeriodo('pers',{de:$('#ande').value,ate:$('#anate').value,cde:$('#ancde').value,cate:$('#ancate').value})}
     else p=anPeriodo(tipo.value);
     const n=++nav;$('#anbody').innerHTML='<div class="empty"><b>Calculando…</b>Juntando vendas, produtos, clientes e contas do Bling.</div>';
-    ULT=null;try{const d=await apiRede('analise',{de:p.de,ate:p.ate,cde:p.cde,cate:p.cate},true);if(n===nav){desenhar(d,p.nome);ULT={d,nome:p.nome}}}catch(e){if(n===nav)$('#anbody').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}
+    const fl={loja:$('#anloja').value,vendedor:$('#anven').value,cidade:$('#ancid').value},temF=fl.loja||fl.vendedor||fl.cidade;
+    ULT=null;try{const d=await apiRede('analise',{de:p.de,ate:p.ate,cde:p.cde,cate:p.cate,...fl},true);if(n===nav){anFiltrosOpcoes(d.filtros);const nomeF=p.nome+(temF?' · '+[fl.loja?'Damião '+(fl.loja==='tatui'?'Tatuí':'Jundiaí'):'',fl.vendedor,fl.cidade].filter(Boolean).join(' · '):'');desenhar(d,nomeF);if(temF)$('#anbody').insertAdjacentHTML('afterbegin',`<div class="msg info" style="margin-bottom:10px">Filtro: <b>${esc(nomeF.split(' · ').slice(1).join(' · '))}</b>. Vale para vendas, produtos, clientes, vendedores e perdas. Despesas, contas e o resultado (DRE) continuam sendo da empresa toda.</div>`);ULT={d,nome:nomeF}}}catch(e){if(n===nav)$('#anbody').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}
   }
   function desenhar(d,nome){
     AN_CHARTS.forEach(c=>{try{c.destroy()}catch(e){}});AN_CHARTS=[];
@@ -3334,18 +3340,19 @@ async function editarRomaneioTela(r){
 /* ---- Carregamento inteligente (15/12/2026): o estoque da loja abastece as primeiras paradas, a fábrica as últimas.
    Na fábrica carrega-se da última parada para a primeira e, por último, a reposição da loja (fica na porta).
    Na loja: tira a reposição e põe as caixas da loja na porta, a P1 por último. ---- */
-async function telaCarregamento(r){
+async function telaCarregamento(r,lojaEsc){
   const unid=u=>/^(cx|caixa|caixas)$/i.test(String(u||''))?'cx':String(u||'').toLowerCase()||'un';
   const nomeCurto=i=>i.sigla||i.nome;
   M().innerHTML=`<div class="ph"><div><h1>Carregamento inteligente · Romaneio ${esc(r.numero)}</h1><p>A loja abastece as primeiras entregas e a fábrica as últimas. Assim a van não precisa ser descarregada na loja.</p></div><button class="btn o sm" id="cgvolta">Voltar ao romaneio</button></div><div id="cgb"><div class="empty"><b>Buscando o estoque da loja…</b></div></div>`;
   $('#cgvolta').onclick=()=>verRomaneio(r.id);
   let dados={saldoLoja:{},salvo:{},deposito:'Loja'};
-  try{dados=await api('carregamentoDados',{id:r.id})}catch(e){toast('Não consegui ler o estoque da loja: '+e.message+'. Digite as quantidades.')}
+  try{dados=await api('carregamentoDados',{id:r.id,loja:lojaEsc||''})}catch(e){toast('Não consegui ler o estoque da loja: '+e.message+'. Digite as quantidades.')}
   const pend=r.paradas.filter(p=>p.status!=='Entregue');
   if(!pend.length){$('#cgb').innerHTML='<div class="empty"><b>Todas as entregas deste romaneio já foram feitas.</b></div>';return}
   const prods={},ordemProd=[];
   pend.forEach(p=>(p.itens||[]).forEach(i=>{const k=String(i.produtoId);if(!prods[k]){prods[k]={id:k,nome:i.nome,curto:nomeCurto(i),un:unid(i.unidade),precisa:0};ordemProd.push(k)}prods[k].precisa+=+i.qtd||0}));
-  const salvo=dados.salvo||{},sd=salvo.disponivel||{},sr=salvo.reposicao||{},bl=dados.saldoLoja||{};
+  const loja=dados.loja||lojaEsc||'tatui',lojaNome=loja==='jundiai'?'Jundiaí':'Tatuí';
+  const salvo=dados.salvo||{},mesmaLoja=(salvo.loja||'tatui')===loja,sd=mesmaLoja?(salvo.disponivel||{}):{},sr=mesmaLoja?(salvo.reposicao||{}):{},bl=dados.saldoLoja||{};
   const disp={},rep={};
   ordemProd.forEach(k=>{const b=bl[k];disp[k]=sd[k]!=null?+sd[k]:(b!=null&&b>0?Math.floor(b):0);rep[k]=+sr[k]||0});
   const chaveMarca='dm_carga_'+r.id;let marcas={};try{marcas=JSON.parse(store.get(chaveMarca)||'{}')||{}}catch(e){marcas={}}
@@ -3375,8 +3382,8 @@ async function telaCarregamento(r){
     $('#cgr').innerHTML=ls.rota.join('');
     return {pl,t,ls}};
   $('#cgb').innerHTML=`<div class="kpis" id="cgk"></div>
-   <div class="card" style="padding:16px"><h3 style="margin:0 0 4px">Estoque da loja para esta rota</h3><p style="margin:0 0 10px;font-size:13px;color:var(--muted)">O App busca o saldo do depósito ${esc(dados.deposito||'Tatuí')} no Bling. Confira na loja e digite quanto há de verdade para sair nesta rota. Em "Reposição", informe o que a fábrica deve levar para ficar na loja.${salvo.em?` Último ajuste salvo por ${esc(salvo.por||'')} em ${dth(salvo.em)}.`:''}</p>
-    <div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">A rota precisa</th><th class="r">Saldo na loja (Bling)</th><th class="r" style="width:150px">Disponível na loja</th><th class="r">Sobra na loja</th><th class="r" style="width:150px">Reposição p/ loja</th></tr></thead><tbody id="cgs">${ordemProd.map(k=>{const p=prods[k];return `<tr><td><b>${esc(p.curto)}</b>${p.curto!==p.nome?`<div style="font-size:12px;color:var(--muted)">${esc(p.nome)}</div>`:''}</td><td class="r num">${fmt(p.precisa,p)}</td><td class="r num">${bl[k]==null?'—':fmt(bl[k],p)}</td><td class="r"><input class="inp num" data-disp="${k}" value="${disp[k]}" inputmode="decimal" style="height:36px;width:100px;text-align:right" aria-label="Disponível na loja de ${esc(p.curto)}"></td><td class="r num" data-sobra="${k}"></td><td class="r"><input class="inp num" data-rep="${k}" value="${rep[k]||''}" placeholder="0" inputmode="decimal" style="height:36px;width:100px;text-align:right" aria-label="Reposição para a loja de ${esc(p.curto)}"></td></tr>`}).join('')}</tbody></table></div>
+   <div class="card" style="padding:16px"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">Estoque da loja para esta rota</h3><div class="field" style="min-width:200px"><label for="cgloja">Loja</label><select class="inp" id="cgloja"><option value="tatui"${loja==='tatui'?' selected':''}>Damião Tatuí</option><option value="jundiai"${loja==='jundiai'?' selected':''}>Damião Jundiaí</option></select></div></div><p style="margin:0 0 10px;font-size:13px;color:var(--muted)">O App busca o saldo do depósito ${esc(lojaNome)} no Bling. Confira na loja e digite quanto há de verdade para sair nesta rota. Em "Reposição", informe o que a fábrica deve levar para ficar na loja.${salvo.em?` Último ajuste salvo por ${esc(salvo.por||'')} em ${dth(salvo.em)}.`:''}</p>
+    <div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">A rota precisa</th><th class="r">Saldo em ${esc(lojaNome)} (Bling)</th><th class="r" style="width:150px">Disponível na loja</th><th class="r">Sobra na loja</th><th class="r" style="width:150px">Reposição p/ loja</th></tr></thead><tbody id="cgs">${ordemProd.map(k=>{const p=prods[k];return `<tr><td><b>${esc(p.curto)}</b>${p.curto!==p.nome?`<div style="font-size:12px;color:var(--muted)">${esc(p.nome)}</div>`:''}</td><td class="r num">${fmt(p.precisa,p)}</td><td class="r num">${bl[k]==null?'—':fmt(bl[k],p)}</td><td class="r"><input class="inp num" data-disp="${k}" value="${disp[k]}" inputmode="decimal" style="height:36px;width:100px;text-align:right" aria-label="Disponível na loja de ${esc(p.curto)}"></td><td class="r num" data-sobra="${k}"></td><td class="r"><input class="inp num" data-rep="${k}" value="${rep[k]||''}" placeholder="0" inputmode="decimal" style="height:36px;width:100px;text-align:right" aria-label="Reposição para a loja de ${esc(p.curto)}"></td></tr>`}).join('')}</tbody></table></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button class="btn o" id="cgzera">Usar o saldo do Bling</button><button class="btn" id="cgsalva">Salvar quantidades</button></div></div>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
     <div class="card" style="padding:16px"><h3 style="margin:0">1. Carregar na fábrica</h3><p style="margin:2px 0 8px;font-size:13px;color:var(--muted)">De cima para baixo: o primeiro vai no fundo da van.</p><div id="cgf"></div></div>
@@ -3384,12 +3391,13 @@ async function telaCarregamento(r){
     <div class="card" style="padding:16px"><h3 style="margin:0">3. Rota</h3><p style="margin:2px 0 8px;font-size:13px;color:var(--muted)">De onde sai cada entrega.</p><div id="cgr"></div></div></div>
    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn o" id="cglimpa">Desmarcar tudo</button><button class="btn y" id="cgimp">Imprimir plano de carga (A4)</button></div>`;
   let atual=desenhar();
+  $('#cgloja').onchange=()=>telaCarregamento(r,$('#cgloja').value);
   const ler=e=>{const t=e.target,v=Math.max(0,parseFloat(String(t.value).replace(',','.'))||0);if(t.dataset.disp)disp[t.dataset.disp]=v;else if(t.dataset.rep)rep[t.dataset.rep]=v;else return;atual=desenhar()};
   $('#cgs').addEventListener('input',ler);
   $('#cgb').addEventListener('change',e=>{const m=e.target.dataset.mk;if(!m)return;if(e.target.checked)marcas[m]=1;else delete marcas[m];store.set(chaveMarca,JSON.stringify(marcas))});
   $('#cglimpa').onclick=()=>{marcas={};store.set(chaveMarca,'{}');atual=desenhar()};
   $('#cgzera').onclick=()=>{ordemProd.forEach(k=>{const b=bl[k];disp[k]=b!=null&&b>0?Math.floor(b):0;const i=$(`[data-disp="${k}"]`);if(i)i.value=disp[k]});atual=desenhar()};
-  $('#cgsalva').onclick=async()=>{const b=$('#cgsalva');b.disabled=true;try{const s=await api('salvarCarregamento',{id:r.id,disponivel:disp,reposicao:rep});toast('Quantidades salvas. O motorista vê o mesmo plano no celular.');if(s&&s.em)salvo.em=s.em}catch(e){falha(e)}finally{b.disabled=false}};
+  $('#cgsalva').onclick=async()=>{const b=$('#cgsalva');b.disabled=true;try{const s=await api('salvarCarregamento',{id:r.id,loja,disponivel:disp,reposicao:rep});toast('Quantidades salvas. O motorista vê o mesmo plano no celular.');if(s&&s.em)salvo.em=s.em}catch(e){falha(e)}finally{b.disabled=false}};
   $('#cgimp').onclick=()=>{const {t,ls}=atual,tira=h=>h.replace(/<input[^>]*>/g,'☐');
     imprimir(`<div class="pr-rom"><h1>Plano de carga · Romaneio ${esc(r.numero)}</h1><div>${dt(r.data+'T12:00:00')} · ${pend.length} entregas · ${qtdBR(t.l+t.f)} na rota · ${qtdBR(t.f)} da fábrica · ${qtdBR(t.l)} da loja · ${qtdBR(t.rep)} de reposição</div>
      <h2 style="font-size:13pt;margin:5mm 0 1mm">1. Carregar na fábrica (o primeiro vai no fundo)</h2>${tira(ls.fab.join(''))||'—'}
