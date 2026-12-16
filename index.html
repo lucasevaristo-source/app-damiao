@@ -3337,45 +3337,121 @@ async function editarRomaneioTela(r){
     try{toast('Salvando e recalculando a rota…');const nr=await api('editarRomaneio',{id:r.id,pedidoIds:ids,caixas,otimizar:$('#eotim').checked});toast('Romaneio atualizado.');mostrarRomaneio(nr)}
     catch(x){b.disabled=false;falha(x)}};
 }
-/* Manual de carregamento (16/12/2026): orientação para o entregador, dentro do App (o documento do Claude é privado). */
+/* Manual de carregamento (16/12/2026): cópia fiel do documento "Carregamento inteligente e giro de estoque – Logística Damião". */
 function manualCarregamentoHTML(){
-  const az='#2563eb',am='#e8a800',ci='#9aa3b2',tx='#13213f',su='#6b7a99';
-  const bloco=(x,y,w,rot,q,tipo)=>{const f=tipo==='loja'?`fill="${az}" fill-opacity=".14" stroke="${az}" stroke-width="2"`:tipo==='novo'?`fill="${am}" fill-opacity=".18" stroke="${am}" stroke-width="2"`:`fill="none" stroke="${ci}"`;
-    return `<rect x="${x}" y="${y}" width="${w}" height="56" rx="6" ${f}/><text x="${x+w/2}" y="${y+25}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${tx}">${rot}</text><text x="${x+w/2}" y="${y+43}" text-anchor="middle" font-size="11" fill="${su}">${q}</text>`};
-  const van=(y,itens)=>{const w=(640-8)/itens.length;return `<rect x="20" y="${y}" width="50" height="72" rx="8" fill="#eef2fb" stroke="${ci}"/><text x="45" y="${y+40}" text-anchor="middle" font-size="10.5" fill="${su}">Cabine</text><rect x="76" y="${y}" width="648" height="72" rx="8" fill="none" stroke="${ci}"/>`+itens.map((b,i)=>bloco(82+i*w,y+8,w-6,b[0],b[1],b[2])).join('')};
-  const svg=`<svg viewBox="0 0 744 300" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif">
-   <text x="20" y="20" font-size="14" font-weight="700" fill="${tx}">Exemplo: 5 entregas; a loja tem 6 caixas de HG para girar</text>
-   <text x="20" y="50" font-size="12.5" font-weight="700" fill="${tx}">1. Saindo da fábrica (tudo da rota + 6 novas para a loja)</text>${van(58,[['P5','4 cx','fab'],['P4','5 cx','fab'],['P3','2 cx','fab'],['P2','1 cx','fab'],['Loja','6 cx novas','novo']])}
-   <path d="M384 136 V170" stroke="${ci}" stroke-width="1.5"/><path d="M378 164 L384 174 L390 164 Z" fill="${ci}"/><text x="396" y="160" font-size="11" fill="${su}">Na loja: deixa as 6 novas, pega 6 antigas</text>
-   <text x="20" y="196" font-size="12.5" font-weight="700" fill="${tx}">2. Saindo da loja (as antigas vão para as primeiras entregas)</text>${van(204,[['P5','4 cx','fab'],['P4','5 cx','fab'],['P3','2 cx','fab'],['P2','1+2 cx','loja'],['P1','4 cx','loja']])}</svg>
-   <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:${su};margin-top:4px"><span><b style="display:inline-block;width:12px;height:12px;border:1.5px solid ${ci};border-radius:3px;vertical-align:middle"></b> Da fábrica</span><span><b style="display:inline-block;width:12px;height:12px;background:${az}22;border:1.5px solid ${az};border-radius:3px;vertical-align:middle"></b> Pão antigo da loja (giro)</span><span><b style="display:inline-block;width:12px;height:12px;background:${am}2e;border:1.5px solid ${am};border-radius:3px;vertical-align:middle"></b> Pão novo que fica na loja</span></div>`;
-  const h=t=>`<h3 style="margin:16px 0 6px;font-size:15px;color:${tx};border-bottom:2px solid #f5d23e;padding-bottom:3px">${t}</h3>`;
-  const p=t=>`<p style="margin:4px 0;font-size:14px;line-height:1.5">${t}</p>`;
-  return `<div class="pr-rom" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;color:${tx};padding:0">
-   <div style="font-size:12px;color:${su}">Damião Pães · Logística</div><h2 style="margin:2px 0 6px;font-size:20px">Manual de carregamento</h2>
-   ${p('O <b>Carregamento inteligente</b> diz, para cada romaneio, o que carregar na fábrica, o que trocar na loja e em que ordem cada caixa entra na van. Siga as listas de cima para baixo e marque cada linha.')}
-   ${h('As três regras')}
-   ${p('<b>1. Último a entregar, primeiro a entrar.</b> A van é como uma pilha: o que entra primeiro fica no fundo. Por isso a fábrica carrega da <b>última parada para a primeira</b>. A primeira entrega fica na porta.')}
-   ${p('<b>2. A fábrica carrega tudo e a loja troca.</b> A fábrica leva tudo o que a rota precisa. Na loja ficam os pães <b>novos</b> e saem, na mesma quantidade, os pães <b>mais antigos</b>, que vão para as primeiras entregas. Assim o estoque da loja gira e termina igual.')}
-   ${p('<b>3. Os pães novos da loja entram por último na fábrica.</b> Eles ficam na porta e são os primeiros a sair quando você chega na loja, liberando o espaço exato para os pães antigos.')}
-   ${h('Mapa da van')}${svg}
-   ${h('Passo a passo')}
-   <ol style="margin:4px 0;padding-left:22px;font-size:14px;line-height:1.55">
-    <li><b>Antes de sair:</b> abra Rotas → o romaneio → <b>Carregamento inteligente</b>. Confira a loja (Tatuí ou Jundiaí) e o número em "Disponível na loja". Se na loja tiver outra quantidade, corrija e toque em <b>Salvar quantidades</b>.</li>
-    <li><b>Na fábrica:</b> siga a lista <b>"1. Carregar na fábrica"</b> de cima para baixo. A primeira linha vai no fundo da van. As últimas linhas, "Para a loja (troca)", são os pães novos da loja: ficam na porta.</li>
-    <li><b>Na loja:</b> primeiro <b>deixe os pães novos</b> ("Deixar na loja"). Depois <b>pegue os mais antigos</b> da lista "Pegar" e ponha na porta, na ordem da lista. A P1 entra por último.</li>
-    <li><b>Na rota:</b> entregue na ordem das paradas. A lista "3. Rota" mostra o que vai em cada cliente e de onde saiu (loja, fábrica ou as duas).</li>
-    <li><b>Em cada entrega:</b> toque em <b>Marcar entregue</b> no romaneio.</li>
-   </ol>
-   ${h('Dúvidas comuns')}
-   ${p('<b>A loja tem menos caixas do que o App mostra.</b> Digite a quantidade certa em "Disponível na loja" e salve: o App refaz as listas na hora.')}
-   ${p('<b>Uma parada tem caixas da loja e da fábrica ("loja + fábrica").</b> Normal: as duas partes ficam perto da porta e saem juntas.')}
-   ${p('<b>Quero deixar mais pão na loja.</b> Use o campo "A mais p/ loja": a fábrica carrega essa quantidade extra e ela fica na loja.')}
-   ${p('<b>Preciso do papel.</b> Use "Documento simplificado" (só as listas) ou "Documento detalhado" (com mapa e gráfico).')}
-   ${h('Palavras do dia a dia')}
-   <table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>
-    ${[['Romaneio','A lista de pedidos de uma rota, na ordem de entrega'],['Parada (P1, P2...)','Cada cliente da rota; P1 é a primeira entrega'],['Troca na loja','Pães novos que ficam na loja no lugar dos antigos que saem'],['Giro de estoque','Fazer o pão mais antigo sair primeiro, antes de vencer'],['Fundo e porta','O fundo é perto da cabine; a porta é o começo da rota']].map(([a,b])=>`<tr><td style="padding:5px 8px;border-bottom:1px solid #dfe5f2;font-weight:700;white-space:nowrap">${a}</td><td style="padding:5px 8px;border-bottom:1px solid #dfe5f2">${b}</td></tr>`).join('')}
-   </tbody></table></div>`;
+  const edge='#9aa3b2',accent='#2563eb',warn='#e8a800',muted='#b9c1d0',ink='#13213f',quiet='#6b7a99',tint='#eef2fb';
+  const T=(x,y,t,o='')=>`<text x="${x}" y="${y}" ${o}>${t}</text>`;
+  const C=(x,y,t,o='')=>T(x,y,t,`text-anchor="middle" ${o}`);
+  const B=`font-weight="600" fill="${ink}"`,Q=`font-size="11.5" fill="${quiet}"`;
+  /* Mapa da van */
+  const fab=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="64" rx="8" fill="none" stroke="${edge}" stroke-width="1.25"/>`;
+  const loja=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="64" rx="8" fill="${accent}" fill-opacity="0.12" stroke="${accent}" stroke-width="2"/>`;
+  const rep=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="64" rx="8" fill="${warn}" fill-opacity="0.15" stroke="${warn}" stroke-width="2"/>`;
+  const van=y=>`<rect x="24" y="${y}" width="48" height="80" rx="8" fill="${tint}" stroke="${edge}" stroke-width="1.25"/><rect x="80" y="${y}" width="636" height="80" rx="8" fill="none" stroke="${edge}" stroke-width="1.25"/>`;
+  const f1=[['P8','4 cx'],['P7','2 cx'],['P6','6 cx'],['P5','3 cx'],['P4','5 cx'],['P3','1 cx']];
+  const l2=[['P8','4 cx'],['P7','2 cx'],['P6','6 cx'],['P5','3 cx'],['P4','5 cx'],['P3','1 + 1 cx'],['P2','4 cx'],['P1','3 cx']];
+  const mapa=`<svg viewBox="0 0 760 396" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" font-size="13">
+   <defs><marker id="van-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${edge}"/></marker></defs>
+   ${T(24,28,'A loja entra por último e abastece as primeiras paradas',`font-size="15" ${B}`)}
+   ${T(24,48,'Exemplo: 8 paradas e 29 caixas; a loja tem 8 caixas paradas e recebe 6 de reposição',Q)}
+   ${T(24,86,'1. Saindo da fábrica',B)}${van(96)}${C(48,140,'Cabine',Q)}
+   ${f1.map((p,i)=>fab(88+i*89,104,85)+C(130+i*89,132,p[0],B)+C(130+i*89,152,p[1],Q)).join('')}
+   ${rep(622,104,85)}${C(664,132,'Reposição',B)}${C(664,152,'6 cx p/ loja',Q)}
+   <path d="M380 182V236" fill="none" stroke="${edge}" stroke-width="1.25" marker-end="url(#van-arrow)"/>${T(392,214,'Na loja: sai a reposição, entram 8 cx da loja na porta',Q)}
+   ${T(24,234,'2. Saindo da loja',B)}${van(244)}${C(48,288,'Cabine',Q)}
+   <rect x="515" y="253" width="36" height="62" rx="7" fill="${accent}" fill-opacity="0.18"/>
+   ${l2.map((p,i)=>(i<6?fab:loja)(88+i*78,252,74)+C(125+i*78,280,p[0],B)+C(125+i*78,300,p[1],Q)).join('')}
+   <g fill="none" stroke="${edge}" stroke-width="1"><path d="M88 324V330H318V324"/><path d="M322 324V330H552V324"/><path d="M556 324V330H708V324"/></g>
+   ${C(203,346,'Fundo: fim da rota',Q)}${C(437,346,'Meio',Q)}${C(632,346,'Porta: começo da rota',Q)}
+   ${fab(24,362,18).replace('height="64" rx="8"','height="18" rx="4"')}${T(50,378,'Caixa da fábrica',`font-size="11.5" fill="${ink}"`)}
+   ${loja(174,362,18).replace('height="64" rx="8"','height="18" rx="4"')}${T(200,378,'Caixa da loja (vence primeiro)',`font-size="11.5" fill="${ink}"`)}
+   ${rep(392,362,18).replace('height="64" rx="8"','height="18" rx="4"')}${T(418,378,'Reposição que fica na loja',`font-size="11.5" fill="${ink}"`)}</svg>`;
+  /* Gráfico: caixas por parada */
+  const rows=[['P1','Loja',3],['P2','Loja',4],['P3','Loja',1],['P3','Fábrica',1],['P4','Fábrica',5],['P5','Fábrica',3],['P6','Fábrica',6],['P7','Fábrica',2],['P8','Fábrica',4]];
+  const paradas=[...new Set(rows.map(r=>r[0]))],tot=rows.reduce((s,r)=>s+r[2],0),totLoja=rows.filter(r=>r[1]==='Loja').reduce((s,r)=>s+r[2],0);
+  const porP=p=>rows.filter(r=>r[0]===p).reduce((s,r)=>s+r[2],0),mx=Math.max(...paradas.map(porP));
+  const base=300,unit=190/mx,band=672/paradas.length,bw=48,bx=i=>64+i*band+(band-bw)/2,cor=o=>o==='Loja'?accent:muted;
+  const barras=paradas.map((p,i)=>{let acc=0;return rows.filter(r=>r[0]===p).sort((a,b)=>(a[1]==='Loja'?0:1)-(b[1]==='Loja'?0:1)).map(r=>{const y1=base-(acc+r[2])*unit,h=r[2]*unit;acc+=r[2];
+    return `<rect x="${bx(i)}" y="${y1}" width="${bw}" height="${h-1}" rx="3" fill="${cor(r[1])}" fill-opacity="${r[1]==='Loja'?0.4:1}" stroke="${r[1]==='Loja'?accent:'none'}" stroke-width="1.5"/>`+C(bx(i)+bw/2,y1+h/2+4,r[2],`font-size="11.5" fill="${ink}"`)}).join('')
+    +C(bx(i)+bw/2,base-porP(p)*unit-8,porP(p)+' cx',`font-size="12" ${B}`)+C(bx(i)+bw/2,base+20,p,`font-size="12" fill="${quiet}"`)}).join('');
+  const grafico=`<svg viewBox="0 0 760 360" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" font-size="12">
+   ${T(24,28,'As caixas da loja vão para as 3 primeiras paradas',`font-size="15" ${B}`)}${T(24,48,`Exemplo: ${totLoja} de ${tot} caixas saem da loja; a fábrica carrega só ${tot-totLoja}`,Q)}
+   ${['Loja','Fábrica'].map((o,i)=>`<rect x="${24+i*150}" y="64" width="14" height="14" rx="3" fill="${cor(o)}" fill-opacity="${o==='Loja'?0.4:1}"/>`+T(44+i*150,76,'Caixas da '+o.toLowerCase(),`font-size="12" fill="${ink}"`)).join('')}
+   <line x1="64" x2="736" y1="${base}" y2="${base}" stroke="${edge}"/>${barras}${C(400,346,'Paradas na ordem da rota (P1 = primeira entrega)',Q)}</svg>`;
+  /* Rascunho da tela */
+  const col=x=>`<rect x="${x}" y="148" width="216" height="300" rx="8" fill="none" stroke="${edge}" stroke-width="1.25"/>`;
+  const chk=(x,y)=>`<rect x="${x}" y="${y-11}" width="14" height="14" rx="3" fill="none" stroke="${edge}" stroke-width="1.25"/>`;
+  const dot=(x,y,c)=>`<circle cx="${x}" cy="${y-4}" r="5" fill="${c}" fill-opacity="0.6" stroke="${c}"/>`;
+  const card=(x,c,o)=>`<rect x="${x}" y="72" width="166" height="56" rx="8" fill="${c}" fill-opacity="${o}" stroke="${c==='none'?edge:c}" stroke-width="${c==='none'?1.25:2}"/>`;
+  const I=`fill="${ink}"`,QQ=`fill="${quiet}"`;
+  const fabL=['P8 · 4 cx HG','P7 · 2 cx Brioche M','P6 · 6 cx HR','P5 · 3 cx Dog M','P4 · 5 cx HG','P3 · 1 cx Brioche M'];
+  const rotaL=[['P1 · 3 cx · da loja',accent],['P2 · 4 cx · da loja',accent],['P3 · 2 cx · misto',0],['P4 · 5 cx · da fábrica',muted],['P5 · 3 cx · da fábrica',muted],['P6 · 6 cx · da fábrica',muted],['P7 · 2 cx · da fábrica',muted],['P8 · 4 cx · da fábrica',muted]];
+  const tela=`<svg viewBox="0 0 760 472" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" font-size="11.5">
+   ${T(24,28,'A aba mostra três listas, na ordem em que o entregador trabalha',`font-size="15" ${B}`)}${T(24,48,'Rascunho da tela Logística → Carregamento · exemplo de um romaneio com 8 paradas',QQ)}
+   ${card(24,'none',1)}${card(198,'none',1)}${card(372,accent,0.12)}${card(546,warn,0.15)}
+   ${[['29 caixas','entregues na rota'],['21 caixas','saem da fábrica'],['8 caixas','saem da loja (giro)'],['6 caixas','reposição para a loja']].map((k,i)=>T(40+i*174,97,k[0],`font-size="15" ${B}`)+T(40+i*174,116,k[1],QQ)).join('')}
+   ${col(24)}${T(40,176,'1. Carregar na fábrica',`font-size="13" ${B}`)}${T(40,194,'Do fundo para a porta',QQ)}
+   ${fabL.map((t,i)=>chk(40,222+i*28)+T(62,222+i*28,t,I)).join('')}${chk(40,390)}${T(62,390,'Reposição loja · 6 cx HG',B)}${T(40,432,'0 de 27 caixas carregadas',QQ)}
+   ${col(260)}${T(276,176,'2. Na loja',`font-size="13" ${B}`)}${T(276,194,'Primeiro tira, depois põe',QQ)}
+   ${T(276,222,'Descarregar',`font-weight="600" ${QQ}`)}${chk(276,250)}${T(298,250,'Reposição · 6 cx HG',I)}
+   ${T(276,290,'Pegar (vence primeiro)',`font-weight="600" ${QQ}`)}
+   ${['P3 · 1 cx HG · vence 17/12','P2 · 4 cx HG · vence 17/12','P1 · 3 cx HG · vence 18/12'].map((t,i)=>chk(276,318+i*28)+T(298,318+i*28,t,I)).join('')}${T(276,432,'P1 entra por último, na porta',QQ)}
+   ${col(496)}${T(512,176,'3. Rota',`font-size="13" ${B}`)}${T(512,194,'Cada parada e a origem',QQ)}
+   ${rotaL.map((r,i)=>{const y=[222,246,270,294,318,342,366,390][i];return (r[1]?dot(520,y,r[1]):`<circle cx="520" cy="266" r="5" fill="${muted}" stroke="${accent}" stroke-width="2"/>`)+T(534,y,r[0],I)}).join('')}
+   <rect x="512" y="410" width="184" height="28" rx="8" fill="${accent}" fill-opacity="0.12" stroke="${accent}" stroke-width="1.5"/>${C(604,428,'Abrir rota no Google Maps',B)}</svg>`;
+  /* Texto */
+  const h2=t=>`<h3 style="margin:20px 0 6px;font-size:16px;color:${ink};border-bottom:2px solid #f5d23e;padding-bottom:3px">${t}</h3>`;
+  const p=t=>`<p style="margin:6px 0;font-size:14px;line-height:1.55">${t}</p>`;
+  const ol=(a,s='')=>`<ol style="margin:4px 0;padding-left:22px;font-size:14px;line-height:1.55${s}">${a.map(x=>`<li style="margin:3px 0">${x}</li>`).join('')}</ol>`;
+  const ul=a=>`<ul style="margin:4px 0;padding-left:22px;font-size:14px;line-height:1.55">${a.map(x=>`<li style="margin:3px 0">${x}</li>`).join('')}</ul>`;
+  const fig=(s,cap)=>`<figure style="margin:10px 0;break-inside:avoid;page-break-inside:avoid">${s}<figcaption style="font-size:12px;color:${quiet};margin-top:2px">${cap}</figcaption></figure>`;
+  const tab=(cab,lin)=>`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin:6px 0;break-inside:avoid"><thead><tr>${cab.map(c=>`<th style="text-align:left;padding:6px 8px;background:#f3f5fa;border-bottom:2px solid #dfe5f2">${c}</th>`).join('')}</tr></thead><tbody>${lin.map(l=>`<tr>${l.map(c=>`<td style="padding:6px 8px;border-bottom:1px solid #dfe5f2;vertical-align:top">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="pr-rom" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;color:${ink};padding:0">
+   <h2 style="margin:0 0 4px;font-size:21px">Carregamento inteligente e giro de estoque – Logística Damião</h2>
+   <div style="font-size:12.5px;color:${quiet}">15/12/2026 · Lucas Gustavo Evaristo</div>
+   ${h2('Resumo')}
+   ${p('A proposta é uma aba <b>Carregamento</b> dentro de Logística: para cada romaneio, o App monta um plano de carga que diz o que sai da fábrica, o que sai da loja e em que ordem cada caixa entra na van.')}
+   ${p('A regra central é simples: <b>a fábrica carrega tudo o que a rota precisa, e a loja faz uma troca.</b> Na loja ficam os pães novos e saem, na mesma quantidade, os pães mais antigos, que vão para as primeiras entregas. Como a loja é a primeira parada depois da fábrica, esses pães antigos entram por último e ficam perto da porta, exatamente onde as primeiras entregas precisam estar.')}
+   ${p('O resultado é o giro: os pães mais antigos da loja saem primeiro, e o estoque da loja termina o dia com a mesma quantidade, só que renovado.')}
+   ${h2('Como é hoje')}
+   ${p('Hoje a van vai à fábrica (Itapetininga), carrega tudo na ordem da rota e sai entregando. Quando a loja (Tatuí) tem pão parado, o caminho fica assim:')}
+   ${ol(['Carregar na fábrica todos os pedidos do dia.','Passar na loja e <b>descarregar parte da van</b> para abrir espaço.','Pegar caixas do estoque da loja para completar pedidos e girar o estoque.','Recarregar tudo, tentando manter a ordem das entregas.','Sair para a rota.'])}
+   ${p('Os problemas desse jeito:')}
+   ${ul(['<b>Trabalho dobrado:</b> caixas que vieram da fábrica saem e voltam para a van na loja.','<b>Ordem perdida:</b> depois de mexer na carga, o entregador procura caixas no fundo da van durante as entregas.','<b>Giro por memória:</b> ninguém sabe, no sistema, quais pães da loja vencem primeiro; a decisão fica na cabeça de quem está na loja.','<b>Fábrica carrega a mais:</b> sai da fábrica uma caixa que a loja já tinha, e o pão da loja continua envelhecendo.'])}
+   ${h2('As três regras do carregamento')}
+   ${p('<b>Regra 1 – Último a entregar, primeiro a entrar.</b> A van é como uma pilha: o que entra primeiro fica no fundo. Por isso a fábrica carrega da última parada para a primeira. A primeira entrega fica na porta.')}
+   ${p('<b>Regra 2 – A fábrica carrega tudo e a loja troca.</b> A fábrica leva tudo o que a rota precisa. Na loja, os pães mais antigos saem para as <b>primeiras paradas</b> e ficam, no lugar, a mesma quantidade de pães novos. O estoque da loja gira e termina igual.')}
+   ${p('<b>Regra 3 – Primeiro que vence, primeiro que sai.</b> Dentro do estoque da loja, o App escolhe sempre a caixa com a validade mais próxima. Esse método é chamado de FEFO (do inglês <i>first expired, first out</i>).')}
+   ${p('Um detalhe que fecha a conta: os <b>pães novos da loja</b> (a troca) são a última coisa carregada na fábrica. Eles ficam na porta e saem primeiro, logo ao chegar na loja, liberando o espaço exato para os pães antigos que a loja manda para a rota.')}
+   ${p('Se a loja não estiver no caminho de uma rota (por exemplo, uma rota só de Itapetininga), o App avisa quantos minutos de desvio a parada na loja custa, e quem monta o romaneio decide se vale a pena.')}
+   ${h2('O dia do entregador com a nova aba')}
+   ${ol(['<b>Na véspera ou cedo – montar o romaneio.</b> O vendedor ou o Master escolhe os pedidos e a ordem da rota, como já é feito hoje. Ao salvar, o App calcula o plano de carga sozinho.',
+     '<b>Na fábrica – separar e carregar.</b> O entregador abre Logística → Carregamento e segue a lista "Carregar na fábrica", de cima para baixo. A lista já vem na ordem certa: primeiro as caixas da última parada, por último a reposição da loja. Ele marca cada linha conforme coloca na van.',
+     '<b>Na loja – trocar e completar.</b>'+ol(['Descarregar a reposição da loja (está na porta).','Pegar as caixas da lista "Pegar na loja", que já indica o lote de validade mais próxima.','Colocar essas caixas na porta, na ordem que a lista mostra.']),
+     '<b>Na rota – entregar em ordem.</b> Cada parada mostra o que entregar e de onde veio cada caixa (fábrica ou loja). A etiqueta da caixa traz o número da parada em destaque, para achar sem procurar.',
+     '<b>No fim – fechar o romaneio.</b> O App baixa o estoque da loja e da fábrica no Bling e registra quanto do estoque da loja girou naquele dia.'])}
+   ${h2('Mapa da van')}${fig(mapa,'mapa da van · exemplo com 8 paradas, antes e depois da loja')}
+   ${p('Na fábrica, a reposição da loja entra por último e fica na porta. Na loja, ela sai e no lugar entram as 8 caixas da loja, que abastecem as paradas 1, 2 e parte da 3. Nada que veio da fábrica sai da van.')}
+   ${h2('Exemplo com números')}
+   ${p('No exemplo, a rota tem 8 paradas e 29 caixas, e a loja tem 8 caixas paradas. O App distribui as 8 caixas da loja da parada 1 em diante, até acabar, e a fábrica carrega só as 21 restantes.')}
+   ${fig(grafico,'exemplo ilustrativo · 8 paradas, 29 caixas, 8 caixas paradas na loja')}
+   ${p('Quando o mesmo produto existe na loja e na fábrica, a parada pode ser mista, como a P3: uma caixa de cada. Ela continua perto da porta, porque a parte da fábrica foi carregada logo antes da reposição.')}
+   ${h2('A tela da aba Carregamento')}${fig(tela,'rascunho da tela · mesmo exemplo de 8 paradas')}
+   ${p('No topo, quatro números resumem o dia. Embaixo, três listas com caixinhas de marcar, uma para cada momento: fábrica, loja e rota. As listas já vêm na ordem certa, e o entregador só segue de cima para baixo. O mesmo número de parada (P1, P2...) aparece em destaque na etiqueta da caixa.')}
+   ${h2('O que o App precisa saber')}
+   ${p('Quase tudo já existe no App; faltam a validade dos pães da loja e a origem de cada caixa.')}
+   ${tab(['Informação','Já existe?','Para que serve','Como entra no App'],[['Ordem das paradas','Sim, no romaneio','Montar a ordem de carga','Nada a fazer'],['Caixas por pedido','Sim, nas etiquetas','Contar caixas por parada','Nada a fazer'],['Estoque da loja por produto','Sim, depósito Tatuí no Bling','Saber quanto a loja pode mandar','Nada a fazer'],['Validade de cada lote na loja','Não','Escolher o pão que vence primeiro','Campo "Validade" na entrada de estoque da loja'],['Origem de cada caixa (fábrica ou loja)','Não','Separar as duas listas de carga','O App calcula ao salvar o romaneio'],['Reposição da loja','Não','Carregar por último na fábrica','Campo "Levar para a loja" no romaneio'],['Capacidade da van (caixas)','Não','Avisar quando a carga não cabe','Uma configuração por veículo']])}
+   ${p('Perguntas em aberto:')}
+   ${ul(['O estoque do depósito Tatuí no Bling é só o da loja, ou mistura com o que fica na fábrica?','A fábrica tem estoque pronto, ou produz só o pedido do dia?','Quem registra a validade quando o pão chega na loja: o entregador, a Luciana ou quem estiver na loja?'])}
+   ${h2('Indicadores de giro e eficiência')}
+   ${p('Quatro números mostram se o plano está funcionando; o App pode calcular todos sozinho a cada romaneio fechado.')}
+   ${tab(['Indicador','O que mede','Como calcular','Sinal de que vai bem'],[['Giro da loja na rota','Quanto da carga saiu do estoque da loja','caixas da loja ÷ caixas entregues','Sobe quando há estoque parado na loja'],['Idade média do pão da loja','Há quantos dias o pão está parado','média de (hoje − data de entrada)','Cai semana a semana'],['Perda por vencimento','Caixas que venceram na loja','caixas baixadas como vencidas no mês','Perto de zero'],['Tempo na loja','Minutos parados na loja durante a rota','saída − chegada na loja','Menos tempo, porque não se descarrega a van']])}
+   ${p('Uma ideia extra para o giro: quando um lote da loja estiver a 2 dias de vencer, o App pode sugerir esse produto aos vendedores como <b>oferta do dia</b> para os clientes da rota, com preço especial.')}
+   ${h2('Glossário')}
+   ${tab(['Termo','O que quer dizer'],[['Romaneio','A lista de pedidos de uma rota, na ordem de entrega'],['Parada','Cada cliente da rota (parada 1 = primeira entrega)'],['Plano de carga','A ordem em que cada caixa entra na van, e de onde ela vem'],['Reposição da loja','Caixas que a fábrica manda para ficar no estoque da loja'],['Giro de estoque','Fazer o estoque sair antes de envelhecer'],['FEFO','Primeiro que vence, primeiro que sai'],['Lote','Um grupo de caixas do mesmo produto com a mesma validade'],['Fundo, meio e porta','As três zonas da van, da cabine até a porta traseira']])}
+   ${h2('Próximos passos')}
+   <ul style="list-style:none;margin:4px 0;padding-left:4px;font-size:14px;line-height:1.55">${['Lucas responde às três perguntas em aberto (estoque da loja, estoque da fábrica, quem registra a validade).','Incluir o campo Validade na entrada de estoque da loja.','Criar a aba Carregamento em Logística, com as listas Fábrica, Loja e Paradas.','Mostrar o número da parada em destaque na etiqueta da caixa.','Testar uma semana com um entregador e medir o tempo na loja antes e depois.'].map(t=>`<li style="margin:3px 0">☐ ${t}</li>`).join('')}</ul>
+  </div>`;
 }
 function abrirManualCarregamento(){
   const m=modal(`<header><h3>Manual de carregamento</h3><button data-fechar aria-label="Fechar">×</button></header><div class="body">${manualCarregamentoHTML()}</div><footer><button class="btn o" data-fechar>Fechar</button><button class="btn" id="mcimp">Imprimir ou salvar</button></footer>`,{wide:true});
