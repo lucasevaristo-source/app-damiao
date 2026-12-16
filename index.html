@@ -3337,6 +3337,50 @@ async function editarRomaneioTela(r){
     try{toast('Salvando e recalculando a rota…');const nr=await api('editarRomaneio',{id:r.id,pedidoIds:ids,caixas,otimizar:$('#eotim').checked});toast('Romaneio atualizado.');mostrarRomaneio(nr)}
     catch(x){b.disabled=false;falha(x)}};
 }
+/* Manual de carregamento (16/12/2026): orientação para o entregador, dentro do App (o documento do Claude é privado). */
+function manualCarregamentoHTML(){
+  const az='#2563eb',am='#e8a800',ci='#9aa3b2',tx='#13213f',su='#6b7a99';
+  const bloco=(x,y,w,rot,q,tipo)=>{const f=tipo==='loja'?`fill="${az}" fill-opacity=".14" stroke="${az}" stroke-width="2"`:tipo==='novo'?`fill="${am}" fill-opacity=".18" stroke="${am}" stroke-width="2"`:`fill="none" stroke="${ci}"`;
+    return `<rect x="${x}" y="${y}" width="${w}" height="56" rx="6" ${f}/><text x="${x+w/2}" y="${y+25}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${tx}">${rot}</text><text x="${x+w/2}" y="${y+43}" text-anchor="middle" font-size="11" fill="${su}">${q}</text>`};
+  const van=(y,itens)=>{const w=(640-8)/itens.length;return `<rect x="20" y="${y}" width="50" height="72" rx="8" fill="#eef2fb" stroke="${ci}"/><text x="45" y="${y+40}" text-anchor="middle" font-size="10.5" fill="${su}">Cabine</text><rect x="76" y="${y}" width="648" height="72" rx="8" fill="none" stroke="${ci}"/>`+itens.map((b,i)=>bloco(82+i*w,y+8,w-6,b[0],b[1],b[2])).join('')};
+  const svg=`<svg viewBox="0 0 744 300" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif">
+   <text x="20" y="20" font-size="14" font-weight="700" fill="${tx}">Exemplo: 5 entregas; a loja tem 6 caixas de HG para girar</text>
+   <text x="20" y="50" font-size="12.5" font-weight="700" fill="${tx}">1. Saindo da fábrica (tudo da rota + 6 novas para a loja)</text>${van(58,[['P5','4 cx','fab'],['P4','5 cx','fab'],['P3','2 cx','fab'],['P2','1 cx','fab'],['Loja','6 cx novas','novo']])}
+   <path d="M384 136 V170" stroke="${ci}" stroke-width="1.5"/><path d="M378 164 L384 174 L390 164 Z" fill="${ci}"/><text x="396" y="160" font-size="11" fill="${su}">Na loja: deixa as 6 novas, pega 6 antigas</text>
+   <text x="20" y="196" font-size="12.5" font-weight="700" fill="${tx}">2. Saindo da loja (as antigas vão para as primeiras entregas)</text>${van(204,[['P5','4 cx','fab'],['P4','5 cx','fab'],['P3','2 cx','fab'],['P2','1+2 cx','loja'],['P1','4 cx','loja']])}</svg>
+   <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:${su};margin-top:4px"><span><b style="display:inline-block;width:12px;height:12px;border:1.5px solid ${ci};border-radius:3px;vertical-align:middle"></b> Da fábrica</span><span><b style="display:inline-block;width:12px;height:12px;background:${az}22;border:1.5px solid ${az};border-radius:3px;vertical-align:middle"></b> Pão antigo da loja (giro)</span><span><b style="display:inline-block;width:12px;height:12px;background:${am}2e;border:1.5px solid ${am};border-radius:3px;vertical-align:middle"></b> Pão novo que fica na loja</span></div>`;
+  const h=t=>`<h3 style="margin:16px 0 6px;font-size:15px;color:${tx};border-bottom:2px solid #f5d23e;padding-bottom:3px">${t}</h3>`;
+  const p=t=>`<p style="margin:4px 0;font-size:14px;line-height:1.5">${t}</p>`;
+  return `<div class="pr-rom" style="-webkit-print-color-adjust:exact;print-color-adjust:exact;color:${tx};padding:0">
+   <div style="font-size:12px;color:${su}">Damião Pães · Logística</div><h2 style="margin:2px 0 6px;font-size:20px">Manual de carregamento</h2>
+   ${p('O <b>Carregamento inteligente</b> diz, para cada romaneio, o que carregar na fábrica, o que trocar na loja e em que ordem cada caixa entra na van. Siga as listas de cima para baixo e marque cada linha.')}
+   ${h('As três regras')}
+   ${p('<b>1. Último a entregar, primeiro a entrar.</b> A van é como uma pilha: o que entra primeiro fica no fundo. Por isso a fábrica carrega da <b>última parada para a primeira</b>. A primeira entrega fica na porta.')}
+   ${p('<b>2. A fábrica carrega tudo e a loja troca.</b> A fábrica leva tudo o que a rota precisa. Na loja ficam os pães <b>novos</b> e saem, na mesma quantidade, os pães <b>mais antigos</b>, que vão para as primeiras entregas. Assim o estoque da loja gira e termina igual.')}
+   ${p('<b>3. Os pães novos da loja entram por último na fábrica.</b> Eles ficam na porta e são os primeiros a sair quando você chega na loja, liberando o espaço exato para os pães antigos.')}
+   ${h('Mapa da van')}${svg}
+   ${h('Passo a passo')}
+   <ol style="margin:4px 0;padding-left:22px;font-size:14px;line-height:1.55">
+    <li><b>Antes de sair:</b> abra Rotas → o romaneio → <b>Carregamento inteligente</b>. Confira a loja (Tatuí ou Jundiaí) e o número em "Disponível na loja". Se na loja tiver outra quantidade, corrija e toque em <b>Salvar quantidades</b>.</li>
+    <li><b>Na fábrica:</b> siga a lista <b>"1. Carregar na fábrica"</b> de cima para baixo. A primeira linha vai no fundo da van. As últimas linhas, "Para a loja (troca)", são os pães novos da loja: ficam na porta.</li>
+    <li><b>Na loja:</b> primeiro <b>deixe os pães novos</b> ("Deixar na loja"). Depois <b>pegue os mais antigos</b> da lista "Pegar" e ponha na porta, na ordem da lista. A P1 entra por último.</li>
+    <li><b>Na rota:</b> entregue na ordem das paradas. A lista "3. Rota" mostra o que vai em cada cliente e de onde saiu (loja, fábrica ou as duas).</li>
+    <li><b>Em cada entrega:</b> toque em <b>Marcar entregue</b> no romaneio.</li>
+   </ol>
+   ${h('Dúvidas comuns')}
+   ${p('<b>A loja tem menos caixas do que o App mostra.</b> Digite a quantidade certa em "Disponível na loja" e salve: o App refaz as listas na hora.')}
+   ${p('<b>Uma parada tem caixas da loja e da fábrica ("loja + fábrica").</b> Normal: as duas partes ficam perto da porta e saem juntas.')}
+   ${p('<b>Quero deixar mais pão na loja.</b> Use o campo "A mais p/ loja": a fábrica carrega essa quantidade extra e ela fica na loja.')}
+   ${p('<b>Preciso do papel.</b> Use "Documento simplificado" (só as listas) ou "Documento detalhado" (com mapa e gráfico).')}
+   ${h('Palavras do dia a dia')}
+   <table style="width:100%;border-collapse:collapse;font-size:13px"><tbody>
+    ${[['Romaneio','A lista de pedidos de uma rota, na ordem de entrega'],['Parada (P1, P2...)','Cada cliente da rota; P1 é a primeira entrega'],['Troca na loja','Pães novos que ficam na loja no lugar dos antigos que saem'],['Giro de estoque','Fazer o pão mais antigo sair primeiro, antes de vencer'],['Fundo e porta','O fundo é perto da cabine; a porta é o começo da rota']].map(([a,b])=>`<tr><td style="padding:5px 8px;border-bottom:1px solid #dfe5f2;font-weight:700;white-space:nowrap">${a}</td><td style="padding:5px 8px;border-bottom:1px solid #dfe5f2">${b}</td></tr>`).join('')}
+   </tbody></table></div>`;
+}
+function abrirManualCarregamento(){
+  const m=modal(`<header><h3>Manual de carregamento</h3><button data-fechar aria-label="Fechar">×</button></header><div class="body">${manualCarregamentoHTML()}</div><footer><button class="btn o" data-fechar>Fechar</button><button class="btn" id="mcimp">Imprimir ou salvar</button></footer>`,{wide:true});
+  m.querySelector('#mcimp').onclick=()=>{m.fechar();imprimir(manualCarregamentoHTML(),'size:A4;margin:12mm')};
+}
 /* Documento detalhado do plano de carga (16/12/2026): textos explicativos, mapa da van e gráfico por parada,
    no mesmo espírito do documento "Carregamento inteligente e giro de estoque". */
 function docCargaDetalhado(r,pl,t,ls,prods,lojaNome,pend){
@@ -3396,8 +3440,8 @@ function docCargaDetalhado(r,pl,t,ls,prods,lojaNome,pend){
 async function telaCarregamento(r,lojaEsc){
   const unid=u=>/^(cx|caixa|caixas)$/i.test(String(u||''))?'cx':String(u||'').toLowerCase()||'un';
   const nomeCurto=i=>i.sigla||i.nome;
-  M().innerHTML=`<div class="ph"><div><h1>Carregamento inteligente · Romaneio ${esc(r.numero)}</h1><p>A loja abastece as primeiras entregas e a fábrica as últimas. Assim a van não precisa ser descarregada na loja.</p></div><button class="btn o sm" id="cgvolta">Voltar ao romaneio</button></div><div id="cgb"><div class="empty"><b>Buscando o estoque da loja…</b></div></div>`;
-  $('#cgvolta').onclick=()=>verRomaneio(r.id);
+  M().innerHTML=`<div class="ph"><div><h1>Carregamento inteligente · Romaneio ${esc(r.numero)}</h1><p>A loja abastece as primeiras entregas e a fábrica as últimas. Assim a van não precisa ser descarregada na loja.</p></div><div class="toolbar"><button class="btn y sm" id="cgman">Manual de carregamento</button><button class="btn o sm" id="cgvolta">Voltar ao romaneio</button></div></div><div id="cgb"><div class="empty"><b>Buscando o estoque da loja…</b></div></div>`;
+  $('#cgvolta').onclick=()=>verRomaneio(r.id);$('#cgman').onclick=abrirManualCarregamento;
   let dados={saldoLoja:{},salvo:{},deposito:'Loja'};
   try{dados=await api('carregamentoDados',{id:r.id,loja:lojaEsc||''})}catch(e){toast('Não consegui ler o estoque da loja: '+e.message+'. Digite as quantidades.')}
   const pend=r.paradas.filter(p=>p.status!=='Entregue');
