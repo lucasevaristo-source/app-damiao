@@ -391,7 +391,7 @@ function apiRede(acao,dados,quieto){
    Ao voltar para uma tela, mostra na hora o que já tinha e confere com o servidor em segundo plano;
    se mudou, redesenha a tela sozinho (sem atrapalhar quem está digitando ou com janela aberta).
    Qualquer gravação limpa tudo, para nunca mostrar dado velho depois de salvar. */
-const LEITURA_CACHE=/^(campanhasListar|bannersListar|comprasListar|comprasFornecedores|estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|cadListar|finListar|finResumo)$/;
+const LEITURA_CACHE=/^(campanhasListar|bannersListar|comprasListar|comprasFornecedores|estoqueFornecedores|listarPedidos|listarClientes|produtosPainel|listarTabelas|formasPagamento|equipeResumo|listarUsuarios|listarRomaneios|estoqueSaldos|estoqueDepositos|estoqueMovimentos|estoqueLancamentos|estoqueEntradas|dashboard|regrasListar|cuponsListar|upsellListar|vendedoresBling|relatorioVendas|catalogoLoja|pedidosParaEntrega|permissoesCadastro|lojasVendedores|cadListar|finListar|finResumo)$/;
 const CACHE_API={},PEND_API={};let NAV=0,RERENDER_T=0;
 const copia=x=>x==null?x:JSON.parse(JSON.stringify(x));
 function limparCacheApi(){for(const k in CACHE_API)delete CACHE_API[k]}
@@ -772,7 +772,7 @@ function pillStatus(s){const c={Recebido:'p-wait','Em separação':'p-info','Env
 function detalhePedido(p,equipe,onChange){
   const m=modal(`<header><h3>Pedido #${p.numero}</h3><button data-fechar>×</button></header><div class="body">
    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pillStatus(p.status)}<span style="color:var(--muted);font-size:14px">${dth(p.data)}${p.cliente?' · '+esc(p.cliente):''}${p.vendedor?' · Vendedor: '+esc(p.vendedor):''}</span>${p.blingNumero?`<span class="pill p-info">Bling nº ${esc(p.blingNumero)}</span>`:''}</div>
-   ${p.natureza&&p.natureza!=='venda'?`<div class="msg info">Natureza da operação: <b>${esc(NAT_NOME[p.natureza]||p.natureza)}</b> · valor zerado, só baixa o estoque.</div>`:''}
+   ${p.retirada?`<div class="msg info">Cliente <b>retira na loja Damião ${esc(p.lojaRetiradaNome||'')}</b>: este pedido não entra em romaneio.</div>`:''}${p.natureza&&p.natureza!=='venda'?`<div class="msg info">Natureza da operação: <b>${esc(NAT_NOME[p.natureza]||p.natureza)}</b> · valor zerado, só baixa o estoque.</div>`:''}
    ${p.erroBling?`<div class="msg bad">Não foi para o Bling: ${esc(p.erroBling)}</div>`:''}
    <div class="scroll"><table class="t"><thead><tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Preço</th><th class="r">Total</th></tr></thead><tbody>${p.itens.map(i=>`<tr><td>${esc(i.nome)}<div style="font-size:12px;color:var(--muted)">${esc(i.codigo)}</div></td><td class="r num">${i.qtd}</td><td class="r num">${R$(i.preco)}</td><td class="r num">${R$(i.total)}</td></tr>`).join('')}</tbody></table></div>
    ${p.desconto?`<div style="display:flex;justify-content:space-between;font-size:14px;color:#15803d"><span>Desconto${p.cupom?' (cupom '+esc(p.cupom)+')':''}</span><span class="num">-${R$(p.desconto)}</span></div>`:''}${p.frete?`<div style="display:flex;justify-content:space-between;font-size:14px"><span>Frete</span><span class="num">${R$(p.frete)}</span></div>`:''}<div class="tot"><span>Total</span><span class="num">${R$(p.total)}</span></div>
@@ -2707,7 +2707,8 @@ const SITUACOES=['Em separação','Entregue','Cancelado'];
 const situacaoVisivel=s=>SITUACOES.includes(s)||s==='Em rota'?s:'Em separação';
 /* natureza da operação do pedido (15/12/2026): Troca, Bonificação e Perdas saem com valor zerado e só baixam estoque */
 const NAT_NOME={venda:'Venda',troca:'Troca',bonificacao:'Bonificação',perda:'Perda'};
-const natPill=p=>p&&p.natureza&&p.natureza!=='venda'?` <span class="pill p-wait">${esc(NAT_NOME[p.natureza]||p.natureza)}</span>`:'';
+const natPill=p=>(p&&p.natureza&&p.natureza!=='venda'?` <span class="pill p-wait">${esc(NAT_NOME[p.natureza]||p.natureza)}</span>`:'')+(p&&p.retirada?` <span class="pill p-info">Retirar · ${esc(p.lojaRetiradaNome||'loja')}</span>`:'');
+const LOJAS_RET=[['tatui','Damião Tatuí'],['jundiai','Damião Jundiaí']];
 /* ---- novo pedido (equipe) ---- */
 /* Montagem rápida de pedidos: cliente, busca, itens e resumo na mesma tela. */
 async function vNovo(pedido=null,onChange=null){
@@ -2717,6 +2718,9 @@ async function vNovo(pedido=null,onChange=null){
   if(pedido&&draft&&(+draft.revisao||0)!==(+pedido.revisao||0))draft=null;
   draft=draft||(pedido?{clienteId:String(pedido.clienteId),formaPagamentoId:pedido.formaPagamentoId||'',vencimento:pedido.vencimento||'',vencManual:!!pedido.vencimento,obs:pedido.obs||'',itens:pedido.itens.map(i=>({...i})),descontoTotal:+pedido.desconto||0,revisao:+pedido.revisao||0,enviado:false}:{clienteId:'',formaPagamentoId:'',obs:'',itens:[],enviado:false});
   draft.natureza=draft.natureza||(pedido&&pedido.natureza)||'venda';
+  if(draft.retirada===undefined)draft.retirada=pedido&&pedido.retirada?'sim':'';
+  draft.lojaRetirada=draft.lojaRetirada||(pedido&&pedido.lojaRetirada)||'';
+  let LOJAS_VEND=null;const lojasVend=async()=>{if(!LOJAS_VEND){try{LOJAS_VEND=await api('lojasVendedores',{},true)}catch(e){LOJAS_VEND={}}}return LOJAS_VEND};
   draft.idEnvio=draft.idEnvio||crypto.randomUUID();draft.idOperacao=draft.idOperacao||crypto.randomUUID();
   let clientes=[],cliente=null,cat=null,formas=[],buscando=false,ocupado=false,selecionado=null,sugestoes=[],ativo=0,geracao=0;
   const gravar=()=>store.set(chave,JSON.stringify(draft));
@@ -2783,7 +2787,12 @@ async function vNovo(pedido=null,onChange=null){
   }
   async function escolherCliente(c,restaurar=false){
     const g=++geracao;cliente=c;cat=null;selecionado=null;buscando=true;draft.clienteId=String(c.id);if(!restaurar){draft.itens=[];draft.formaPagamentoId='';draft.vencimento='';draft.enviado=false;}gravar();
-    el('#npclientearea').innerHTML=`<div class="np-cliente-selecionado"><span class="np-avatar">${esc((c.fantasia||c.nome).trim().slice(0,1).toUpperCase())}</span><div><b>${esc(c.fantasia||c.nome)}</b><small>${esc(c.documento||'')} · ${esc(c.cidade||'')}${c.uf?'/'+esc(c.uf):''}</small><small>${esc([c.endereco,c.numero,c.bairro].filter(Boolean).join(', '))}</small></div><button class="btn o sm" id="nptrocar">Trocar cliente</button></div>`;
+    el('#npclientearea').innerHTML=`<div class="np-cliente-selecionado"><span class="np-avatar">${esc((c.fantasia||c.nome).trim().slice(0,1).toUpperCase())}</span><div><b>${esc(c.fantasia||c.nome)}</b><small>${esc(c.documento||'')} · ${esc(c.cidade||'')}${c.uf?'/'+esc(c.uf):''}</small><small>${esc([c.endereco,c.numero,c.bairro].filter(Boolean).join(', '))}</small></div><div class="np-entrega" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><div class="field"><label for="npret">Entrega</label><select class="inp" id="npret" style="width:auto"><option value="">Entregar no endereço</option><option value="sim" ${draft.retirada==='sim'?'selected':''}>Retirar na loja</option></select></div><div class="field" id="npretlojaw" ${draft.retirada==='sim'?'':'hidden'}><label for="npretloja">Loja de retirada</label><select class="inp" id="npretloja" style="width:auto">${LOJAS_RET.map(([k,n])=>`<option value="${k}" ${draft.lojaRetirada===k?'selected':''}>${n}</option>`).join('')}</select></div></div><button class="btn o sm" id="nptrocar">Trocar cliente</button></div>`;
+    {const ret=el('#npret'),lj=el('#npretloja'),w=el('#npretlojaw');
+     const padrao=async()=>{const m=await lojasVend();return m[c.vendedorId]||m[ME.id]||'tatui'};
+     if(draft.retirada==='sim'&&!draft.lojaRetirada){padrao().then(l=>{if(!draft.lojaRetirada){draft.lojaRetirada=l;lj.value=l;gravar()}})}
+     ret.onchange=async()=>{draft.retirada=ret.value;w.hidden=ret.value!=='sim';if(ret.value==='sim'){if(!draft.lojaRetirada){draft.lojaRetirada=await padrao()}lj.value=draft.lojaRetirada}gravar()};
+     lj.onchange=()=>{draft.lojaRetirada=lj.value;gravar()};}
     el('#nptrocar').onclick=()=>{if(ocupado||draft.enviado)return;const trocar=()=>{draft.clienteId='';draft.itens=[];draft.formaPagamentoId='';gravar();vNovo();};if(!draft.itens.length){trocar();return}const m=modal('<header><h3>Trocar cliente?</h3><button data-fechar>×</button></header><div class="body">Os produtos deste rascunho serão removidos para carregar a tabela e o frete do outro cliente.</div><footer><button class="btn o" data-fechar>Voltar</button><button class="btn" id="nptrocarok">Trocar cliente</button></footer>');m.querySelector('#nptrocarok').onclick=()=>{m.fechar();trocar();};};
     if(pedido)el('#nptrocar').hidden=true;
     if((!c.tabelaId||!c.vendedorId)&&!pedido){const pode=GESTAO()||OPER();const box=document.createElement('div');box.className='np-faltam';
@@ -2860,7 +2869,7 @@ async function vNovo(pedido=null,onChange=null){
     if(draft.natureza==='venda'&&formaAtual()&&!/^\d{4}-\d{2}-\d{2}$/.test(draft.vencimento||'')){toast('Informe a data de vencimento do pagamento.');el('#npvenc').focus();return}
     ocupado=true;draft.enviado=true;gravar();controles();el('#npfinalizar').textContent='Enviando pedido…';
     try{
-      const dados={idEnvio:draft.idEnvio,clienteId:cliente.id,itens:draft.itens.map(i=>PP?{produtoId:i.produtoId,qtd:i.qtd,preco:i.preco}:{produtoId:i.produtoId,qtd:i.qtd}),obs:draft.obs,natureza:draft.natureza||'venda',formaPagamentoId:draft.natureza==='venda'?draft.formaPagamentoId:'',vencimento:draft.natureza==='venda'&&formaAtual()?draft.vencimento:''};if(!pedido||dataPed!==dataOriginal)dados.dataPedido=dataPed;if(PP)dados.descontoTotal=+draft.descontoTotal||0;
+      const dados={idEnvio:draft.idEnvio,clienteId:cliente.id,itens:draft.itens.map(i=>PP?{produtoId:i.produtoId,qtd:i.qtd,preco:i.preco}:{produtoId:i.produtoId,qtd:i.qtd}),obs:draft.obs,natureza:draft.natureza||'venda',retirada:draft.retirada==='sim'?'sim':'',lojaRetirada:draft.retirada==='sim'?(draft.lojaRetirada||'tatui'):'',formaPagamentoId:draft.natureza==='venda'?draft.formaPagamentoId:'',vencimento:draft.natureza==='venda'&&formaAtual()?draft.vencimento:''};if(!pedido||dataPed!==dataOriginal)dados.dataPedido=dataPed;if(PP)dados.descontoTotal=+draft.descontoTotal||0;
       if(pedido){dados.id=pedido.id;dados.idOperacao=draft.idOperacao;dados.revisao=draft.revisao;}
       const r=await api(pedido?'editarPedido':'pedidoPainelEnviar',dados); store.del(chave);if(r&&r.aviso)setTimeout(()=>toast(r.aviso),300);M().innerHTML=`<div class="ph"><div><h1>${pedido?'Pedido atualizado':'Pedido enviado'}</h1><p>Pedido #${esc(r.numero)} de ${esc(cliente.fantasia||cliente.nome)}</p></div></div><div class="card" style="padding:24px;display:flex;flex-direction:column;gap:16px"><div class="msg ok">Pedido #${esc(r.numero)} ${pedido?'atualizado':'recebido'} · ${R$(r.total)}</div><p>${pedido?(pedido.blingNumero?'A alteração foi confirmada no mesmo pedido do Bling.':'As alterações foram salvas no pedido.'):'Confira o pedido e a integração com o Bling na lista de Pedidos.'}</p><div class="toolbar"><button class="btn" id="npverpedidos">Ver pedidos</button><button class="btn o" id="npnovamente">Novo pedido</button></div></div>`;el('#npverpedidos').onclick=()=>vPedidos();el('#npnovamente').onclick=()=>vNovo();
     }catch(e){
@@ -3283,6 +3292,7 @@ async function novoRomaneio(){
   $('#nrv').onclick=vRotas;
   let peds,cfgR,mots=[];
   try{[peds,cfgR,mots]=await Promise.all([api('pedidosParaEntrega',{},true),api('configRota',{},true),g?api('listarMotoristas',{},true):Promise.resolve([])])}catch(e){$('#nrb').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+  peds=peds.map(p=>({...p,id:String(p.id)}));
   const sel=new Set();
   $('#nrb').innerHTML=`<div class="card" style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
      <div class="field"><label for="rpSel">Ponto de partida</label>${selLocalRota('rp',cfgR.partida)}</div>
@@ -3310,7 +3320,7 @@ async function novoRomaneio(){
 async function editarRomaneioTela(r){
   const VEND=ME.papel==='vendedor';
   let disp=[];
-  const fixas=r.paradas.filter(p=>p.status==='Entregue'),seq=r.paradas.filter(p=>p.status!=='Entregue').map(p=>({id:p.pedidoId,numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status,novo:false}));
+  const fixas=r.paradas.filter(p=>p.status==='Entregue'),seq=r.paradas.filter(p=>p.status!=='Entregue').map(p=>({id:String(p.pedidoId),numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status,novo:false}));
   const caixas={};
   M().innerHTML=`<div class="ph"><div><h1>Editar romaneio ${r.numero}</h1><p>Arraste as entregas pelo ⠿ (ou use as setas) para mudar a sequência, retire pedidos que não vão mais nesta rota e inclua pedidos novos. Pedidos entregues não mudam.</p></div><button class="btn o sm" id="evolta">Voltar sem salvar</button></div>
    <div class="card" style="padding:16px"><h3 style="margin-top:0">Sequência de entrega</h3>
@@ -3345,7 +3355,7 @@ async function editarRomaneioTela(r){
     desenhaSeq();desenhaDisp()};
   $('#eb').oninput=desenhaDisp;
   desenhaSeq();
-  try{disp=(await api('pedidosParaEntrega',{},true)).map(p=>({id:p.id,numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status}));desenhaDisp()}catch(x){$('#edisp').innerHTML=`<div class="msg bad">${esc(x.message)}</div>`}
+  try{disp=(await api('pedidosParaEntrega',{},true)).map(p=>({id:String(p.id),numero:p.numero,cliente:p.cliente,cidade:p.cidade,caixas:p.caixas,total:p.total,status:p.status}));desenhaDisp()}catch(x){$('#edisp').innerHTML=`<div class="msg bad">${esc(x.message)}</div>`}
   $('#esalvar').onclick=async()=>{
     const ids=fixas.map(p=>p.pedidoId).concat(seq.map(p=>p.id));
     if(!seq.length&&!fixas.length){toast('O romaneio precisa de pelo menos um pedido. Para tirar todos, cancele o romaneio.');return}
