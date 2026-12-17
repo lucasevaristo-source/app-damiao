@@ -1035,7 +1035,7 @@ function iniciarPainel(){
   if(ME.papel==='caixa'&&podeUsar('caixa')){location.href='/pdv/';return}
   setTimeout(preCarregar,0);
   const MOT=ME.papel==='motorista',OPR=OPER();
-  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Minhas rotas',ICON.rota]]:OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
+  const itens=(ME.papel==='caixa'?[]:MOT?[['rotas','Logística',ICON.rota]].concat(podeUsar('comprasVer')?[['compras','Compras',ICON.cart]]:[]):OPR?[['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes','Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['catalogo','Catálogo PDF',ICON.pdf]]:[['dashboard','Dashboard',ICON.dash],['pedidos','Pedidos',ICON.ped],['novo','Novo pedido',ICON.novo],['clientes',ME.papel==='vendedor'?'Meus clientes':'Clientes',ICON.cli],['produtos','Produtos',ICON.prod],['catalogo','Catálogo PDF',ICON.pdf],['relvendas','Relatório de vendas',ICON.rel]].concat(ME.papel==='vendedor'&&!Array.isArray(ME.permissoesApp)?[['caixa','Caixa PDV',ICON.fin]]:[]).concat(ME.papel==='vendedor'?[['rotasEditar','Rotas e entregas',ICON.rota],['estoque','Estoque',ICON.tab]]:[])
     .concat(GESTAO()?[['estoque','Estoque',ICON.tab],['compras','Compras',ICON.cart],['rotas','Rotas e entregas',ICON.rota],['tabelas','Tabelas de preço',ICON.tab],['precos','Marketing',ICON.promo],['cadastros','Cadastros',ICON.cad],['financeiro','Financeiro',ICON.fin],['relatorios','Relatórios',ICON.rel],['analises','Análises',ICON.dash],['usuarios','Usuários',ICON.usr],['config','Configurações',ICON.cfg]]:[])).filter(([chave])=>podeUsar(chave));
   if(!itens.some(([chave])=>chave===VIEW))VIEW=itens[0]?.[0]||'';
   $('#root').innerHTML=`<div class="mtop"><button id="mmenu" aria-label="Menu">${ICON.menu}</button><img src="${LOGO}" alt="Damião"><b style="font-family:var(--fd)" id="mtit"></b></div>
@@ -1230,17 +1230,32 @@ async function compraPdfAcao(o,acao){
 }
 function botoesCompraPdf(o){return `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-cpdf="ver" data-oc="${esc(o.id)}">Visualizar PDF</button><button class="btn sm o" data-cpdf="baixar" data-oc="${esc(o.id)}">Baixar PDF</button><button class="btn sm o" data-cpdf="whats" data-oc="${esc(o.id)}">Enviar no WhatsApp</button></div>`}
 async function vCompras(){
+  const CPVER=ME.papel==='motorista'||(Array.isArray(ME.permissoesApp)&&!ME.permissoesApp.includes('compras'));
   M().innerHTML=`<div class="ph"><div><h1>Compras</h1><p>Escolha os pedidos, ou crie uma ordem manual para uma loja, e gere a ordem de compra em PDF para o fornecedor. Pães em caixa são somados em caixas; os demais produtos em unidades.</p></div>
-    <div class="toolbar"><button class="btn" id="cpnova">Nova ordem</button><button class="btn y" id="cpmanual">Criar ordem manual</button><button class="btn o" id="cphist">Ordens geradas</button></div></div><div id="cpcorpo"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
+    <div class="toolbar">${CPVER?'':'<button class="btn" id="cpnova">Nova ordem</button><button class="btn y" id="cpmanual">Criar ordem manual</button>'}<button class="btn o" id="cphist">Ordens de compra</button></div></div><div id="cpcorpo"><div class="empty"><b>Carregando pedidos…</b></div></div>`;
   let OCS=[];const carregarOCs=async()=>{try{OCS=await apiRede('comprasListar',{},true)}catch(e){OCS=[]}};
   const nOC=n=>String(n).padStart(4,'0');
-  const hist=async()=>{$('#cpcorpo').innerHTML='<div class="empty"><b>Carregando…</b></div>';await carregarOCs();
-    $('#cpcorpo').innerHTML=OCS.length?OCS.map(o=>`<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Ordem Nº ${nOC(o.numero)} · ${esc(o.fornecedor)}${o.lojaNome?' · Damião '+esc(o.lojaNome):''}${o.manual?' <span class="pill p-info">Manual</span>':''}</b><span>${dth(o.data)}</span></div><p style="margin:6px 0">${o.manual?'Sem pedidos':o.pedidos.length+' pedido(s)'} · <b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s)${o.entrega?' · entrega '+brData(o.entrega):''} · por ${esc(o.usuario)}${o.alteradoEm?' · alterada por '+esc(o.alteradoPor)+' em '+dth(o.alteradoEm):''}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${botoesCompraPdf(o)}<button class="btn sm o" data-ocalt="${esc(o.id)}">Alterar</button><button class="btn sm o" data-ocexc="${esc(o.id)}" style="color:var(--red)">Excluir</button></div></div>`).join(''):'<div class="empty"><b>Nenhuma ordem gerada ainda</b></div>';
-    $('#cpcorpo').onclick=async e=>{const b=e.target.closest('[data-cpdf],[data-ocalt],[data-ocexc]');if(!b)return;const o=OCS.find(x=>x.id===(b.dataset.oc||b.dataset.ocalt||b.dataset.ocexc));if(!o)return;
+  const SITC=['Aberta','Enviada ao fornecedor','Recebida','Cancelada'],pillC=s=>`<span class="pill ${s==='Recebida'?'p-ok':s==='Cancelada'?'p-bad':s==='Enviada ao fornecedor'?'p-info':'p-wait'}">${esc(s||'Aberta')}</span>`;
+  let FC={dataIni:hojeStr().slice(0,8)+'01',dataFim:hojeStr(),situacao:''};
+  const hist=async()=>{
+    $('#cpcorpo').onclick=null;
+    $('#cpcorpo').innerHTML=`<div class="card" style="padding:12px;margin-bottom:12px"><div class="toolbar" style="align-items:flex-end"><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">De<input type="date" class="inp" id="ocdi" style="width:170px" value="${FC.dataIni}"></label><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Até<input type="date" class="inp" id="ocdf" style="width:170px" value="${FC.dataFim}"></label><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Situação<select class="inp" id="ocst" style="width:210px"><option value="">Todas</option>${SITC.map(s=>`<option ${s===FC.situacao?'selected':''}>${s}</option>`).join('')}</select></label><button class="btn sm" id="ocbus">Pesquisar</button><button class="btn sm o" id="oclimpa">Limpar filtros</button></div></div><div id="oclista"><div class="empty"><b>Carregando…</b></div></div>`;
+    $('#ocbus').onclick=()=>{FC={dataIni:$('#ocdi').value,dataFim:$('#ocdf').value,situacao:$('#ocst').value};lista()};
+    $('#oclimpa').onclick=()=>{FC={dataIni:'',dataFim:'',situacao:''};hist()};
+    let L=[];
+    const lista=async()=>{$('#oclista').innerHTML='<div class="empty"><b>Carregando…</b></div>';
+      try{L=await apiRede('comprasListar',{dataIni:FC.dataIni||undefined,dataFim:FC.dataFim||undefined,situacao:FC.situacao||undefined})}catch(e){$('#oclista').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`;return}
+      OCS=L;
+      $('#oclista').innerHTML=`<p style="margin:0 0 8px;color:var(--muted);font-size:13px">${L.length} ordem(ns) encontrada(s)${FC.dataIni||FC.dataFim?' · '+(FC.dataIni?brData(FC.dataIni):'início')+' a '+(FC.dataFim?brData(FC.dataFim):'hoje'):''}${FC.situacao?' · '+esc(FC.situacao):''}</p>`+(L.length?L.map(o=>`<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Ordem Nº ${nOC(o.numero)} · ${esc(o.fornecedor)}${o.lojaNome?' · Damião '+esc(o.lojaNome):''}${o.manual?' <span class="pill p-info">Manual</span>':''} ${pillC(o.situacao)}</b><span>${dth(o.data)}</span></div><p style="margin:6px 0">${o.manual?'Sem pedidos':o.pedidos.length+' pedido(s)'} · <b>${qtdBRc(o.totalCaixas)} caixas de pão</b> · ${o.itens.length} produto(s)${o.entrega?' · entrega '+brData(o.entrega):''} · por ${esc(o.usuario)}${o.alteradoEm?' · alterada por '+esc(o.alteradoPor)+' em '+dth(o.alteradoEm):''}${o.situacaoEm?' · situação por '+esc(o.situacaoPor)+' em '+dth(o.situacaoEm):''}</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${botoesCompraPdf(o)}${CPVER?'':`<select class="inp" data-ocsit="${esc(o.id)}" style="width:auto;height:34px" aria-label="Situação da ordem">${SITC.map(s=>`<option ${s===o.situacao?'selected':''}>${s}</option>`).join('')}</select><button class="btn sm o" data-ocalt="${esc(o.id)}">Editar</button><button class="btn sm o" data-ocexc="${esc(o.id)}" style="color:var(--red)">Excluir</button>`}</div></div>`).join(''):'<div class="empty"><b>Nenhuma ordem de compra neste filtro</b>Mude as datas ou a situação.</div>');
+    };
+    $('#cpcorpo').onchange=async e=>{const s=e.target.closest('[data-ocsit]');if(!s||CPVER)return;s.disabled=true;
+      try{const r=await api('compraSituacao',{id:s.dataset.ocsit,situacao:s.value});toast('Ordem Nº '+nOC(r.numero)+': '+r.situacao);lista()}catch(er){falha(er);s.disabled=false}};
+    $('#cpcorpo').onclick=async e=>{const b=e.target.closest('[data-cpdf],[data-ocalt],[data-ocexc]');if(!b)return;const o=L.find(x=>x.id===(b.dataset.oc||b.dataset.ocalt||b.dataset.ocexc));if(!o)return;
       if(b.dataset.cpdf)return compraPdfAcao(o,b.dataset.cpdf);
-      if(b.dataset.ocalt)return o.manual?manual(o):nova(o);
+      if(CPVER)return;if(b.dataset.ocalt)return o.manual?manual(o):nova(o);
       if(!confirm(`Excluir a ordem de compra Nº ${nOC(o.numero)}? Os pedidos dela voltam a ficar disponíveis para outra ordem.`))return;
-      b.disabled=true;try{await api('compraExcluir',{id:o.id});toast('Ordem Nº '+nOC(o.numero)+' excluída.');hist()}catch(er){falha(er);b.disabled=false}};
+      b.disabled=true;try{await api('compraExcluir',{id:o.id});toast('Ordem Nº '+nOC(o.numero)+' excluída.');lista()}catch(er){falha(er);b.disabled=false}};
+    lista();
   };
   const nova=async(edit)=>{
     $('#cpcorpo').onclick=null;$('#cpcorpo').innerHTML='<div class="empty"><b>Carregando pedidos…</b></div>';
@@ -1346,7 +1361,8 @@ async function vCompras(){
       }catch(e){falha(e)}finally{enviando=false;if($('#cmgerar')){$('#cmgerar').textContent=txt;resumo()}}};
     render();
   };
-  $('#cpnova').onclick=()=>nova();$('#cpmanual').onclick=()=>manual();$('#cphist').onclick=hist;nova();
+  $('#cphist').onclick=hist;if(CPVER){hist();return}
+  $('#cpnova').onclick=()=>nova();$('#cpmanual').onclick=()=>manual();nova();
 }
 /* ===================== ANÁLISES (11/12/2026) — Master e Administrador ===================== */
 let AN_CHARTS=[];
@@ -3121,7 +3137,7 @@ async function editarTabela(id,nome){
 const PAPEIS_USUARIO=[['vendedor','Vendedor'],['operacional','Operacional'],['motorista','Motorista'],['caixa','Operador de caixa'],['admin','Administrador geral']];
 function desenharPermissoes(container, acesso, papel, selecionadas){
   const disponiveis=acesso.perfis[papel]||[];
-  container.innerHTML=`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:16px 0;padding:12px"><legend>Funcionalidades permitidas</legend><p style="margin:0 0 10px">Marque os acessos que deseja liberar. O perfil base define o alcance dos dados e quais funções podem ser liberadas.</p><div class="grid2">${acesso.funcionalidades.map(([chave,rotulo])=>`<label style="display:flex;align-items:start;gap:8px"><input type="checkbox" name="permissao" value="${esc(chave)}" ${disponiveis.includes(chave)?(selecionadas.includes(chave)?'checked':''):'disabled'}><span>${esc(rotulo)}</span></label>`).join('')}</div></fieldset>`;
+  container.innerHTML=`<fieldset style="border:1px solid var(--line);border-radius:10px;margin:16px 0;padding:12px"><legend>Funcionalidades permitidas</legend><p style="margin:0 0 10px">As autorizações padrão do perfil já vêm marcadas. Desmarque ou marque o que quiser mudar. O perfil base define o alcance dos dados e quais funções podem ser liberadas.</p><div class="grid2">${acesso.funcionalidades.map(([chave,rotulo])=>`<label style="display:flex;align-items:start;gap:8px"><input type="checkbox" name="permissao" value="${esc(chave)}" ${disponiveis.includes(chave)?(selecionadas.includes(chave)?'checked':''):'disabled'}><span>${esc(rotulo)}</span></label>`).join('')}</div></fieldset>`;
 }
 function permissoesMarcadas(container){
   return Array.from(container.querySelectorAll('[name="permissao"]:checked:not(:disabled)'),campo=>campo.value);
@@ -3129,7 +3145,7 @@ function permissoesMarcadas(container){
 function novoTipoUsuario(acesso){
   const m=modal(`<header><h3>Novo tipo de usuário</h3><button data-fechar>×</button></header><div class="body"><div class="grid2"><div class="field"><label for="tipo-nome">Nome do tipo</label><input id="tipo-nome" maxlength="80" required></div><div class="field"><label for="tipo-base">Perfil base</label><select id="tipo-base">${PAPEIS_USUARIO.map(([chave,rotulo])=>`<option value="${chave}">${rotulo}</option>`).join('')}</select></div></div><div id="tipo-permissoes"></div></div><footer><button class="btn" id="tipo-salvar">Salvar tipo</button></footer>`,{wide:true});
   const nome=m.querySelector('#tipo-nome'),base=m.querySelector('#tipo-base'),campos=m.querySelector('#tipo-permissoes'),salvar=m.querySelector('#tipo-salvar');
-  base.onchange=()=>desenharPermissoes(campos,acesso,base.value,[]);
+  base.onchange=()=>desenharPermissoes(campos,acesso,base.value,acesso.padrao?.[base.value]||acesso.perfis[base.value]||[]);
   base.onchange();
   salvar.onclick=async()=>{
     if(!nome.reportValidity())return;
@@ -3163,7 +3179,7 @@ async function vUsuarios(){
     const tipo=()=>acesso?.tipos.find(t=>campoTipo.value===`tipo:${t.id}`);
     const papel=()=>tipo()?.papel||campoTipo.value;
     if(personalizar){
-      const desenhar=selecionadas=>desenharPermissoes(campos,acesso,papel(),selecionadas??tipo()?.permissoes??(n?[]:acesso.perfis[papel()]||[]));
+      const desenhar=selecionadas=>desenharPermissoes(campos,acesso,papel(),selecionadas??tipo()?.permissoes??(acesso.padrao?.[papel()]||acesso.perfis[papel()]||[]));
       desenhar(u.permissoesApp);campoTipo.onchange=()=>desenhar();
     }
     salvar.onclick=async()=>{
@@ -3233,8 +3249,8 @@ function iniciarRastreio(romId,onEstado){
 }
 async function vRotas(){
   const g=GOP(),gg=GESTAO();
-  M().innerHTML=`<div class="ph"><div><h1>${g?'Rotas e entregas':'Minhas rotas'}</h1><p>Escolha os pedidos do dia, gere o romaneio, imprima as etiquetas e siga a rota pelo Google Maps.</p></div>
-   <div class="toolbar">${gg?'<button class="btn o sm" id="rlive">Acompanhar motoristas</button>':''}${ME.papel==='vendedor'?'':`<button class="btn y" id="rnovo">${ICON.novo.replace('<svg','<svg width="18" height="18"')}Novo romaneio</button>`}</div></div>
+  M().innerHTML=`<div class="ph"><div><h1>${g?'Rotas e entregas':ME.papel==='motorista'?'Logística':'Minhas rotas'}</h1><p>Escolha os pedidos do dia, gere o romaneio, imprima as etiquetas e siga a rota pelo Google Maps.</p></div>
+   <div class="toolbar">${gg?'<button class="btn o sm" id="rlive">Acompanhar motoristas</button>':''}${ME.papel==='vendedor'||ME.papel==='motorista'||!podeUsar('rotasGerenciar')?'':`<button class="btn y" id="rnovo">${ICON.novo.replace('<svg','<svg width="18" height="18"')}Novo romaneio</button>`}</div></div>
    <div class="tabs" role="tablist" style="max-width:420px;margin-bottom:12px"><button data-rt="abertos" aria-pressed="true">Romaneios abertos</button><button data-rt="rel" aria-pressed="false">Relatório</button></div>
    <div id="rfilt" class="toolbar" hidden><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">De<input type="date" class="inp" id="rdi" style="width:170px" value="${hojeStr().slice(0,8)}01"></label><label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Até<input type="date" class="inp" id="rdf" style="width:170px" value="${hojeStr()}"></label>
     <label style="display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)">Situação<select class="inp" id="rst" style="width:190px"><option value="">Todas</option><option value="abertos">Abertos (Aberto + Em andamento)</option><option>Aberto</option><option>Em andamento</option><option>Concluído</option><option>Cancelado</option></select></label>
@@ -3584,7 +3600,7 @@ async function telaCarregamento(r,lojaEsc){
 }
 async function verRomaneio(id){try{mostrarRomaneio(await api('abrirRomaneio',{id}))}catch(e){falha(e)}}
 function mostrarRomaneio(r){
-  ROM_ATUAL=r;const g=GOP(),MOT=ME.papel==='motorista';
+  ROM_ATUAL=r;const g=GOP(),MOT=ME.papel==='motorista',SOVER=MOT&&r.meu===false,ABERTO=r.status!=='Cancelado'&&r.status!=='Concluído';
   const pend=r.paradas.filter(p=>p.status!=='Entregue'),feitas=r.paradas.length-pend.length,cx=r.paradas.reduce((s,p)=>s+p.caixas,0);
   // trechos de até 9 paradas (limite do link do Google Maps)
   const pontos=r.paradas.filter(p=>p.status!=='Entregue').map(p=>p.destino),trechos=[];
@@ -3594,8 +3610,8 @@ function mostrarRomaneio(r){
    ${r.aviso?`<div class="msg bad">${esc(r.aviso)}. Corrija o endereço do cliente e gere a rota de novo; essas paradas ficaram no fim da lista.</div>`:''}
    <div class="kpis"><div class="kpi hl"><span class="l">Entregues</span><span class="v num">${feitas} de ${r.paradas.length}</span><span class="s">${r.status}</span></div><div class="kpi"><span class="l">Distância</span><span class="v num">${r.km.toLocaleString('pt-BR')} km</span><span class="s">Rota otimizada pelo Google Maps</span></div><div class="kpi"><span class="l">Tempo estimado da rota</span><span class="v num" id="rtot">${minTxt(r.minutosTotal!=null?r.minutosTotal:r.minutos)}</span><span class="s" id="rtots">${minTxt(r.minutos)} dirigindo + ${minTxt(r.minutosParadas||0)} em paradas</span></div><div class="kpi hy"><span class="l">Caixas</span><span class="v num">${cx}</span><span class="s">Uma etiqueta por caixa</span></div></div>
    <div class="toolbar">${trechos.map((u,i)=>`<a class="btn g" target="_blank" rel="noopener" href="${esc(u)}">${ICON.rota.replace('<svg','<svg width="18" height="18"')}${trechos.length>1?'Navegar trecho '+(i+1):'Navegar rota no Google Maps'}</a>`).join('')}
-     <button class="btn g" id="rcarg">Carregamento inteligente</button><button class="btn y" id="retq">Imprimir etiquetas</button><button class="btn o" id="rimp">Imprimir romaneio</button><button class="btn o" id="rpelg">Imprimir pedidos</button>${(r.podeEditar||(['master','admin','vendedor'].includes(ME.papel)&&r.status!=='Cancelado'&&r.status!=='Concluído'))?'<button class="btn y" id="redit">Mudar sequência / incluir ou retirar pedidos</button>':''}${r.status!=='Cancelado'&&r.status!=='Concluído'&&ME.papel!=='vendedor'?'<button class="btn g" id="rfin">Finalizar rota</button>':''}${g&&r.status!=='Cancelado'?'<button class="btn o" id="rcanc" style="color:var(--red)">Cancelar romaneio</button>':''}</div>
-   ${MOT||g?`<div class="livebar off" id="live"><span id="livetx">${MOT?'Ao sair para as entregas, toque em "Iniciar entregas" para o Master acompanhar você no mapa.':'O Master acompanha o motorista em "Acompanhar motoristas" enquanto o App estiver aberto no celular dele.'}</span>${MOT?'<button class="btn sm g" id="livebt">Iniciar entregas</button>':''}</div>`:''}
+     <button class="btn g" id="rcarg">Carregamento inteligente</button><button class="btn y" id="retq">Imprimir etiquetas</button><button class="btn o" id="rimp">Imprimir romaneio</button><button class="btn o" id="rpelg">Imprimir pedidos</button>${(r.podeEditar||(['master','admin','vendedor'].includes(ME.papel)&&r.status!=='Cancelado'&&r.status!=='Concluído'))?'<button class="btn y" id="redit">Mudar sequência / incluir ou retirar pedidos</button>':''}${podeUsar('rotasInverter')&&ME.papel!=='caixa'&&ABERTO&&!SOVER&&pend.length>1?'<button class="btn o" id="rinv">Inverter sequência da rota</button>':''}${ABERTO&&ME.papel!=='vendedor'&&!SOVER?'<button class="btn g" id="rfin">Finalizar rota</button>':''}${g&&r.status!=='Cancelado'?'<button class="btn o" id="rcanc" style="color:var(--red)">Cancelar romaneio</button>':''}</div>
+   ${SOVER?'<div class="msg info">Romaneio de outro motorista: aqui você só consulta e imprime.</div>':''}${(MOT&&!SOVER)||g?`<div class="livebar off" id="live"><span id="livetx">${MOT?'Ao sair para as entregas, toque em "Iniciar entregas" para o Master acompanhar você no mapa.':'O Master acompanha o motorista em "Acompanhar motoristas" enquanto o App estiver aberto no celular dele.'}</span>${MOT?'<button class="btn sm g" id="livebt">Iniciar entregas</button>':''}</div>`:''}
    <div class="stops"><div class="endp"><span class="dot"></span>Saída: ${esc(r.partida)}</div>
    ${r.paradas.map(p=>`<div class="stop ${p.status==='Entregue'?'ok':''}" data-p="${p.pedidoId}"><span class="n">${p.status==='Entregue'?'✓':p.ordem}</span><div style="min-width:0">
      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-family:var(--fd);font-size:16px">${esc(p.cliente)}</b><span class="num">Pedido #${p.numero} · ${p.caixas} cx · ${R$(p.total)}</span></div>
@@ -3604,13 +3620,15 @@ function mostrarRomaneio(r){
      ${p.status==='Entregue'?`<div style="font-size:13px;color:var(--green);margin-top:4px">Entregue ${dth(p.entregueEm)}</div>`:`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="pill p-info" data-eta="${p.pedidoId}" ${p.eta==null?'hidden':''}>${p.eta==null?'':'Chega em ~'+minTxt(Math.max(1,p.eta))}</span>${p.avisoEm?`<span class="pill ${/^Erro/.test(p.avisoStatus)?'p-bad':'p-ok'}" title="${esc(p.avisoStatus)}">${/^Erro/.test(p.avisoStatus)?'Aviso não enviado':'Cliente avisado'} ${dth(p.avisoEm).split(' ').pop()}</span>`:''}</div>${/^Erro/.test(p.avisoStatus)?`<div style="font-size:12px;color:var(--red)">${esc(p.avisoStatus)}</div>`:''}`}
      <div class="acts"><a class="btn sm" target="_blank" rel="noopener" href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+enc(p.destino))}">Navegar</a>
       ${p.telefone?`<a class="btn o sm" target="_blank" rel="noopener" href="https://wa.me/55${String(p.telefone).replace(/\D/g,'').replace(/^55/,'')}">WhatsApp</a>`:''}
-      ${p.status==='Entregue'?'<span class="pill p-ok">Entrega confirmada</span>':`<button class="btn sm g" data-ent="${p.pedidoId}" data-rev="${p.revisao}">Marcar entregue</button>`}
-      <button class="btn o sm" data-itens="${p.pedidoId}">Itens</button><button class="btn o sm" data-imp="${p.pedidoId}">Imprimir</button>${p.status!=='Entregue'&&p.telefone?`<button class="btn o sm" data-av="${p.pedidoId}">Avisar chegada</button>`:''}${p.tempoParada!=null?`<label class="tparada" title="Tempo de parada nesta entrega">Parada <input type="number" min="0" max="240" step="1" inputmode="numeric" class="inp" data-tp="${p.pedidoId}" value="${p.tempoParada}" ${r.status==='Cancelado'||r.status==='Concluído'?'disabled':''}> min</label>`:''}</div>${p.localizacaoSuspeita?'<div style="font-size:12px;color:var(--red);margin-top:4px">Localização do cliente parece errada: navegação pelo endereço. Confira o cadastro.</div>':''}</div></div>`).join('')}
+      ${p.status==='Entregue'?'<span class="pill p-ok">Entrega confirmada</span>':SOVER?'':`<button class="btn sm g" data-ent="${p.pedidoId}" data-rev="${p.revisao}">Marcar entregue</button>`}
+      <button class="btn o sm" data-itens="${p.pedidoId}">Itens</button><button class="btn o sm" data-imp="${p.pedidoId}">Imprimir</button>${p.status!=='Entregue'&&p.telefone&&!SOVER?`<button class="btn o sm" data-av="${p.pedidoId}">Avisar chegada</button>`:''}${p.tempoParada!=null?`<label class="tparada" title="Tempo de parada nesta entrega">Parada <input type="number" min="0" max="240" step="1" inputmode="numeric" class="inp" data-tp="${p.pedidoId}" value="${p.tempoParada}" ${!ABERTO||SOVER?'disabled':''}> min</label>`:''}</div>${p.localizacaoSuspeita?'<div style="font-size:12px;color:var(--red);margin-top:4px">Localização do cliente parece errada: navegação pelo endereço. Confira o cadastro.</div>':''}</div></div>`).join('')}
    <div class="endp"><span class="dot"></span>Chegada: ${esc(r.chegada)}</div></div>`;
   $('#rvolta').onclick=()=>{pararRastreio();vRotas()};
   if($('#rcarg'))$('#rcarg').onclick=()=>telaCarregamento(r);$('#retq').onclick=()=>imprimirEtiquetas(r);$('#rimp').onclick=()=>imprimirRomaneio(r);
   if($('#rpelg'))$('#rpelg').onclick=()=>imprimirPedidosRomaneio(r,r.paradas);
   const ed=$('#redit');if(ed)ed.onclick=()=>{pararRastreio();editarRomaneioTela(r)};
+  const inv=$('#rinv');if(inv)inv.onclick=()=>{const m=modal(`<header><h3>Inverter sequência · romaneio ${r.numero}</h3><button data-fechar>×</button></header><div class="body">A última entrega pendente passa a ser a primeira, e assim por diante. As entregas já feitas não mudam. A rota e o tempo são recalculados, e o Carregamento inteligente segue a nova ordem.</div><footer><button class="btn o" data-fechar>Voltar</button><button class="btn" id="invok">Inverter sequência</button></footer>`);
+    m.querySelector('#invok').onclick=async e=>{e.target.disabled=true;try{toast('Invertendo e recalculando a rota…');const nr=await api('inverterRomaneio',{id:r.id});m.fechar();toast('Sequência invertida.');mostrarRomaneio(nr)}catch(x){falha(x);e.target.disabled=false}}};
   const fin=$('#rfin');if(fin)fin.onclick=()=>{const np=pend.length;
     const m=modal(`<header><h3>Finalizar rota · romaneio ${r.numero}</h3><button data-fechar>×</button></header><div class="body">${np?`<div class="msg info">${np} parada${np>1?'s ainda não foram marcadas':' ainda não foi marcada'} como entregue. O que fazer com ${np>1?'elas':'ela'}?</div>
       <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="fp" value="entregues" checked> <span><b>Foram entregues</b><br><span style="color:var(--muted);font-size:13px">Marca todas como entregues.</span></span></label>
