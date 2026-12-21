@@ -324,7 +324,7 @@ tr.sel td{background:#f4f7ff}
 .pr-pedido-cliente{padding:3mm 0;border-bottom:1px dashed #000;white-space:pre-wrap}
 .pr-pedido table{width:100%;border-collapse:collapse;margin:2mm 0;table-layout:fixed}
 .pr-pedido th,.pr-pedido td{padding:2mm 0;vertical-align:top;text-align:left;border-bottom:1px dotted #555;font-size:9pt}
-.pr-pedido th:first-child{width:52%}.pr-pedido th:nth-child(2){width:18%}.pr-pedido th:last-child{width:30%}
+.pr-pedido th:first-child{width:37%}.pr-pedido th:nth-child(2){width:15%}.pr-pedido th:nth-child(3){width:23%}.pr-pedido th:last-child{width:25%}.pr-pedido td.v{white-space:nowrap;overflow-wrap:normal}
 .pr-pedido .r{text-align:right}.pr-pedido-menor{font-size:8pt}.pr-pedido-total{display:flex;justify-content:space-between;gap:2mm;padding:1mm 0}
 .pr-pedido-fim{padding-top:5mm;font-size:9pt}.pr-pedido-fim p{font-size:8pt;text-align:center;margin:4mm 0 0}
 @media print{#root,#modais{display:none!important}#printArea{position:static!important}.pr-pedido{break-inside:auto}}
@@ -2628,10 +2628,14 @@ async function etiquetasPedidos(lista){
 /* ---- pedidos ---- */
 let PEDS=[];
 /* Comprovantes térmicos: uma chamada de impressão para todos os selecionados. */
+/* preço unitário do item; se o servidor não mandar (ex.: parada do romaneio), calcula por total ÷ quantidade */
+function precoUnitItem(i){const n=v=>v==null||v===''||!isFinite(+v)?null:+v,pr=n(i.preco),t=n(i.total),q=n(i.qtd);
+  return pr!=null&&(pr>0||!t)?pr:t!=null&&q>0?Math.round(t/q*100)/100:pr;}
 function comprovantePedido(p){
+  const vl=v=>v==null||v===''?'—':R$(v).replace('R$ ','');
   return `<section class="pr-pedido"><div class="pr-pedido-top"><b>DAMIÃO PÃES</b><h1>Pedido ${esc(p.numero)}</h1><div>${dth(p.data)}</div><div>${esc(p.status||'')}</div></div>
     <div class="pr-pedido-cliente"><b>${esc(p.cliente||'Cliente')}</b>${p.endereco?`<div>${esc(p.endereco)}</div>`:''}${p.cidade?`<div>${esc(p.cidade)}</div>`:''}${p.vendedor?`<div>Vendedor: ${esc(p.vendedor)}</div>`:''}${p.blingNumero?`<div>Bling: ${esc(p.blingNumero)}</div>`:''}</div>
-    <table><thead><tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Total</th></tr></thead><tbody>${(p.itens||[]).map(i=>`<tr><td><b>${esc(i.nome)}</b><div class="pr-pedido-menor">${esc(i.codigo||'')}${i.preco!=null?`${i.codigo?' · ':''}${R$(i.preco)}/${esc(i.unidade||'un')}`:''}</div></td><td class="r">${esc(i.qtd)}<br><small>${esc(i.unidade||'')}</small></td><td class="r">${R$(i.total)}</td></tr>`).join('')}</tbody></table>
+    <table><thead><tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Unit. R$</th><th class="r">Total R$</th></tr></thead><tbody>${(p.itens||[]).map(i=>`<tr><td><b>${esc(i.nome)}</b><div class="pr-pedido-menor">${esc(i.codigo||'')}</div></td><td class="r">${esc(i.qtd)}<br><small>${esc(i.unidade||'')}</small></td><td class="r v">${vl(precoUnitItem(i))}</td><td class="r v">${vl(i.total)}</td></tr>`).join('')}</tbody></table>
     ${p.frete?`<div class="pr-pedido-total"><span>Frete</span><span>${R$(p.frete)}</span></div>`:''}<div class="pr-pedido-total"><b>TOTAL</b><b>${R$(p.total)}</b></div>
     ${p.obs?`<div class="pr-pedido-cliente"><b>Observações</b><div>${esc(p.obs)}</div></div>`:''}<div class="pr-pedido-fim">Separado por: ___________________<br><br>Conferido por: ___________________<p>Comprovante de pedido · Sem valor fiscal</p></div></section>`;
 }
