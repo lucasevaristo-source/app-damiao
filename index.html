@@ -1190,7 +1190,8 @@ function somarCompra(pedidos){const m=new Map();
   pedidos.forEach(p=>(p.itens||[]).forEach(i=>{const q=+i.qtd||0;if(q<=0)return;const k=i.produtoId?String(i.produtoId):'n:'+norm(i.nome);const a=m.get(k);if(a)a.qtd+=q;else m.set(k,{k,produtoId:String(i.produtoId||''),codigo:i.codigo||'',nome:i.nome||'',unidade:i.unidade||'',grupo:grupoCompra(i),qtd:q})}));
   const ord=i=>[GRUPOS_COMPRA.findIndex(g=>g[0]===i.grupo),ORDEM_CAT.indexOf(categoriaAuto(i.nome)),norm(i.nome)];
   return [...m.values()].map(i=>({...i,qtd:Math.round(i.qtd*1000)/1000})).sort((a,b)=>{const x=ord(a),y=ord(b);return x[0]-y[0]||x[1]-y[1]||x[2].localeCompare(y[2])})}
-const pedidoParaCompra=p=>!p.romaneioId&&!p.entregueEm&&!/entregue|finalizado|enviado ao bling|em rota|cancel/i.test(p.status||'');
+/* 22/12/2026: pedido em romaneio (ainda não entregue) também entra na ordem de compra */
+const pedidoParaCompra=p=>!p.entregueEm&&!/entregue|finalizado|enviado ao bling|cancel/i.test(p.status||'');
 const qtdBRc=v=>(+v||0).toLocaleString('pt-BR',{maximumFractionDigits:3});
 async function pdfCompra(o){
   await cdnPDF();const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,X=10,Rr=W-10;
@@ -1274,7 +1275,7 @@ async function vCompras(){
         <div class="field"><label for="cpate">Data até</label><input class="inp" type="date" id="cpate"></div>
         <button class="btn sm o" id="cplimpaf" type="button">Limpar filtros</button><button class="btn sm o" id="cpatual" type="button">Atualizar lista</button>
         <label style="display:flex;gap:6px;align-items:center;font-size:14px;width:100%"><input type="checkbox" id="cpsem" checked> Esconder pedidos já incluídos em outra ordem de compra</label>
-        <p style="margin:0;font-size:13px;color:var(--muted);width:100%">Aparecem só os pedidos <b>não entregues e ainda sem romaneio</b>.</p></div>
+        <p style="margin:0;font-size:13px;color:var(--muted);width:100%">Aparecem os pedidos <b>ainda não entregues</b>, inclusive os que já estão em romaneio.</p></div>
       <div class="card" style="padding:0;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:8px;flex-wrap:wrap"><b id="cpcont">0 selecionados</b><div style="display:flex;gap:8px"><button class="btn sm o" id="cptodos">Selecionar todos</button><button class="btn sm o" id="cplimpar">Limpar</button></div></div><div class="scroll" id="cplista"></div></div>
       <div class="card" style="padding:14px;margin-top:10px" id="cpresumo"></div>
       <div class="card" style="padding:14px;margin-top:10px;display:flex;flex-direction:column;gap:12px">
